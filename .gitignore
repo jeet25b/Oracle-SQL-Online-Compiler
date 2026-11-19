@@ -10,3 +10,5 @@ static-collected/
 .venv/
 venv/
 .env
+
+/private_uploads/

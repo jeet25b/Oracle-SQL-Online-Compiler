@@ -107,7 +107,7 @@
   }
   button.addEventListener('click', () => setOpen(panel.hidden));
   document.addEventListener('pointerdown', event => {
-    if (!wrap.contains(event.target)) setOpen(false);
+    if (!wrap.contains(event.target) && !wrap.closest('.compiler-appearance-menu')?.contains(event.target)) setOpen(false);
   }, true);
   wrap.addEventListener('keydown', event => {
     if (event.key === 'Escape') { setOpen(false); button.focus(); }

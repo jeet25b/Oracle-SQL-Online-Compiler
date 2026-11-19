@@ -11,6 +11,15 @@
   }
   const controls = $('[data-guide-teacher-controls]');
   if (controls) {
+    document.querySelectorAll('[data-open-student-setup]').forEach(link => {
+      link.addEventListener('click', event => {
+        event.preventDefault();
+        controls.open = true;
+        const summary = controls.querySelector('summary');
+        summary?.focus({preventScroll:true});
+        controls.scrollIntoView({block:'start', behavior:'auto'});
+      });
+    });
     const enabled = controls.querySelector('[data-guide-enabled]');
     const restart = controls.querySelector('[data-guide-restart]');
     const copy = controls.querySelector('[data-guide-copy]');
@@ -41,13 +50,15 @@
   let teacherId = query.get('guide');
   try { if (teacherId) localStorage.setItem('setup-guide-teacher',teacherId); else teacherId = localStorage.getItem('setup-guide-teacher'); } catch {}
   const path = '/api/portal/setup-guide' + (registration && teacherId ? `?teacher=${encodeURIComponent(teacherId)}` : '');
+  let firstVisitSetup = false;
   let policy, active = false, index = 0, steps = [], anchor, previousFocus, revisionKey = '';
   const trigger = document.createElement('button');
   trigger.type = 'button'; trigger.className = 'setup-guide-button'; trigger.textContent = 'Setup help'; trigger.hidden = true;
   trigger.setAttribute('aria-label','Start guided portal and Oracle setup');
-  const toolbar = $('.ide-header-controls') || $('.top-actions') || $('.topbar-right');
+  const toolbar = $('[data-compiler-help-items]') || $('.ide-header-controls') || $('.top-actions') || $('.topbar-right');
   if (!toolbar) return;
-  toolbar.prepend(trigger);
+  const heading = toolbar.querySelector('.compiler-header-label');
+  if (heading) heading.after(trigger); else toolbar.prepend(trigger);
   const panel = document.createElement('div');
   panel.className = 'setup-guide-panel'; panel.hidden = true; panel.tabIndex = -1;
   panel.setAttribute('role','dialog'); panel.setAttribute('aria-labelledby','setupGuideTitle');
@@ -66,9 +77,11 @@
     element.hidden = true;
   }
   function close(snooze = true) {
-    active = false; hide(panel); hide(ring);
+    const firstVisit = firstVisitSetup;
+    active = false; firstVisitSetup = false; hide(panel); hide(ring);
     if (snooze) try { sessionStorage.setItem(revisionKey,'1'); } catch {}
     if (previousFocus?.isConnected && !previousFocus.closest('dialog:not([open])')) previousFocus.focus();
+    if (compiler) document.dispatchEvent(new CustomEvent('compiler-setup:closed',{detail:{firstVisit}}));
   }
   function connectionOpen() {
     if (!$('#connectDialog')?.open && !$('#connectionDot')?.classList.contains('connected')) $('#openConnection')?.click();
@@ -149,7 +162,7 @@
     position(); panel.focus({preventScroll:true});
   }
   function start() {
-    if (!policy?.enabled) return;
+    if (!policy?.enabled && !firstVisitSetup) return;
     previousFocus = document.activeElement;
     steps = buildSteps(); index = compiler && $('#connectionDot')?.classList.contains('connected') ? steps.length-1 : 0;
     if (compiler && $('#connectDialog')?.open && index === 0) index = 1;
@@ -165,7 +178,7 @@
       panel.querySelector('.setup-guide-feedback').textContent = 'Not connected yet. Use Back to return to the connection form, or close help and resume later.'; return;
     }
     try {
-      if (compiler && !policy.teacher) await api(path,{revision:policy.revision});
+      if (compiler && !firstVisitSetup && !policy.teacher) await api(path,{revision:policy.revision});
       close();
     } catch (error) { panel.querySelector('.setup-guide-feedback').textContent = error.message; }
   });
@@ -235,13 +248,14 @@
       const value = await api(path);
       const changed = !policy || value.teacherId !== policy.teacherId || value.revision !== policy.revision;
       policy = value; trigger.hidden = !policy.enabled;
-      if (!policy.enabled) { if (active) close(false); if (noticeOpen) dismissNotice(false); return; }
+      if (!policy.enabled) { if (active && !firstVisitSetup) close(false); if (noticeOpen) dismissNotice(false); return; }
       revisionKey = `setup-guide:${policy.userId || 'new'}:${policy.teacherId}:${policy.revision}:${stage}`;
       let dismissed = false;
       try { dismissed = sessionStorage.getItem(revisionKey) === '1'; } catch {}
-      if (changed && !policy.teacher && !policy.completed && !dismissed) start();
+      if (changed && !policy.teacher && !policy.completed && !dismissed && (!compiler || window.CompilerOnboarding?.ready)) start();
     } catch { /* Leave normal registration and the compiler usable during outages. */ }
   }
+  if (compiler) window.CompilerSetupGuide={startFirstVisit(){firstVisitSetup=true;start();}};
   refresh();
   setInterval(() => { if (!document.hidden) refresh(); },30000);
 })();

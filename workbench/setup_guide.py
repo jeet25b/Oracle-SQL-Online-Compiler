@@ -104,3 +104,29 @@ def guide_state(request):
     return _response({'enabled': True, 'teacherId': policy.teacher_id,
                       'revision': policy.guided_setup_revision, 'userId': user_id,
                       'completed': completed, 'classSelectionRequired': bool(user_id and request.user.class_selection_required), 'teacher': _teacher(request)})
+
+
+@require_http_methods(['GET', 'POST'])
+def compiler_onboarding(request):
+    """Account-scoped first-compiler-visit progress; contains no credentials."""
+    if not request.user.is_authenticated:
+        return _response({'error': 'Sign in to view compiler onboarding.'}, 401)
+    if request.method == 'POST':
+        from .views import same_origin
+        if not same_origin(request):
+            return _response({'error': 'Cross-origin request blocked.'}, 403)
+        data = _payload(request)
+        if data is None or data.get('stage') not in ('setup', 'tour'):
+            return _response({'error': 'Choose setup or tour.'}, 400)
+        with transaction.atomic():
+            user = PortalUser.objects.select_for_update().get(pk=request.user.pk)
+            profile = dict(user.profile_data or {})
+            state = dict(profile.get('_compiler_onboarding_v1') or {})
+            state[data['stage']] = True
+            profile['_compiler_onboarding_v1'] = state
+            user.profile_data = profile
+            user.save(update_fields=['profile_data'])
+    else:
+        profile = request.user.profile_data or {}
+        state = profile.get('_compiler_onboarding_v1') or {}
+    return _response({'setup': state.get('setup') is True, 'tour': state.get('tour') is True})

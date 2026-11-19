@@ -3,6 +3,19 @@
 @media(max-width:650px){.assessment-map-form{grid-template-columns:1fr}.assessment-stats{gap:8px}.assessment-stat{padding:12px}.assessment-stat strong{font-size:23px}.assessment-entry{padding:16px}.assessment-toolbar{align-items:stretch}.assessment-toolbar label{width:100%}.assessment-entry-header{flex-wrap:wrap}}
 .assessment-checkbox{display:flex;align-items:center;justify-content:flex-start;gap:9px;font-weight:600;line-height:1.5}.assessment-checkbox input[type=checkbox]{margin:0;width:auto;flex:0 0 auto}.assessment-map-field:has(.assessment-checkbox){grid-column:1/-1}
 .assessment-entry-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.assessment-delete-link,.assessment-delete-confirm{border-color:var(--status-error,var(--accent-strong))!important}.assessment-delete-link{font-size:12px;min-height:34px}.assessment-delete-panel{display:grid;gap:18px}.assessment-delete-form{display:grid;gap:20px}.assessment-delete-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}.assessment-delete-counts>div{padding:16px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);color:var(--text)}.assessment-delete-counts dt{font-size:12px;color:var(--muted)}.assessment-delete-counts dd{margin:7px 0 0;font-size:24px;font-weight:700}.assessment-notice{padding:12px 16px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);color:var(--text)}@media(max-width:500px){.assessment-delete-counts{grid-template-columns:1fr}.assessment-delete-form .assessment-checkbox{align-items:flex-start}}
+/* Shared polish for the task/test workspace. */
+.assessment-library,.daily-tasks,.test-card{font-variant-numeric:tabular-nums}
+.assessment-entry,.daily-card,.test-card{transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.assessment-entry:hover,.daily-card:hover,.test-card:hover{border-color:color-mix(in srgb,var(--accent-strong) 42%,var(--border));box-shadow:0 12px 28px color-mix(in srgb,var(--ui-text,var(--text)) 8%,transparent);transform:translateY(-1px)}
+.assessment-stat{position:relative;overflow:hidden;box-shadow:0 6px 22px color-mix(in srgb,var(--ui-text,var(--text)) 5%,transparent)}
+.assessment-stat::after{content:"";position:absolute;inset:auto -20px -28px auto;width:92px;height:92px;border-radius:50%;background:color-mix(in srgb,var(--accent-strong) 10%,transparent);pointer-events:none}
+.assessment-toolbar{box-shadow:0 6px 22px color-mix(in srgb,var(--ui-text,var(--text)) 5%,transparent)}
+.assessment-library .assessment-entry-actions{justify-content:flex-end}
+.test-card{background:var(--surface);box-shadow:0 6px 20px color-mix(in srgb,var(--ui-text,var(--text)) 5%,transparent)}
+.test-card-heading p,.daily-task-meta{letter-spacing:.01em}.test-state,.daily-state{font-weight:700;letter-spacing:.02em}
+.test-primary-button,.daily-button{transition:filter .18s ease,box-shadow .18s ease,transform .18s ease}
+.test-primary-button:not(:disabled):hover,.daily-button:not(:disabled):hover{transform:translateY(-1px)}
+.assessment-code-copy{margin-left:8px;padding:3px 7px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);color:var(--muted);font:11px inherit;cursor:pointer}.assessment-code-copy:hover,.assessment-code-copy:focus-visible{border-color:var(--accent-strong);color:var(--text)}.assessment-saved-meta{margin-top:5px;font-size:11px}.assessment-map-summary{grid-column:1/-1;margin:0;padding:10px 12px;border:1px dashed var(--border);border-radius:8px;background:color-mix(in srgb,var(--accent-strong) 6%,var(--surface-2));color:var(--muted);font-size:12px}.assessment-map-summary.ready{border-style:solid;color:var(--text)}
 </style>
 <script>
 (() => {
@@ -34,6 +47,28 @@
   document.addEventListener('change', event => {
     const form = event.target.closest('.assessment-map-form');
     if (form) sync(form);
+  });
+  document.addEventListener('click', async event => {
+    const copy = event.target.closest('[data-copy-assessment-code]');
+    if (copy) {
+      try { await navigator.clipboard.writeText(copy.dataset.copyAssessmentCode); copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy code'; }, 1400); }
+      catch (_) { copy.textContent = 'Select code above'; }
+      return;
+    }
+  });
+  document.addEventListener('change', event => {
+    const form = event.target.closest('.assessment-map-form');
+    if (!form) return;
+    const summary = form.querySelector('[data-map-summary]');
+    const classes = form.querySelector('[name="class_sections"]');
+    const lab = form.querySelector('[name="lab"]');
+    if (!summary || !classes) return;
+    const selected = [...classes.selectedOptions].filter(option => option.value);
+    const labName = lab?.selectedOptions[0]?.textContent?.trim();
+    summary.textContent = selected.length
+      ? `${selected.length} class${selected.length === 1 ? '' : 'es'} selected${labName ? ` · Lab: ${labName}` : ' · Whole class delivery'}. All questions in this task/test will be included.`
+      : 'Choose one or more classes to preview the mapping scope.';
+    summary.classList.toggle('ready', selected.length > 0);
   });
 })();
 </script>

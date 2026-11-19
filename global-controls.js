@@ -470,3 +470,51 @@ document.addEventListener('copy', event => {
   event.clipboardData.setData('text/html',htmlContainer.outerHTML.replace(/\r\n?/g,'\n').replace(/\n/g,'<br>').replace(/\t/g,'&nbsp;&nbsp;&nbsp;&nbsp;'));
   event.preventDefault();event.stopImmediatePropagation();
 },true);
+
+
+// Shared warning presentation for live, restored and history output.
+(() => {
+  const selector = '.terminal-output-text, .result-output, .output-text, .cli-output-line, .cli-error, .sql-history-status, .sql-history-error, .compiler-warning-detail, .project-statement-output:not(.project-statement-code), .project-run-error, .project-run-error-pro > div';
+  const warningLine = /^\s*(?:warning\b|(?:trigger|procedure|function|package(?: body)?|type(?: body)?)\b.*\b(?:created|altered) with compilation errors\b)/i;
+  const hasWarning = text => String(text || '').split(/\r?\n/).some(line => warningLine.test(line));
+  function decorate(output) {
+    // Only wrap plain output. SQL highlighting, tables and interactive content stay intact.
+    if ([...output.children].some(child => !child.classList.contains('compiler-warning-line'))) return;
+    const text = output.textContent;
+    if (!hasWarning(text)) return;
+    const fragment = document.createDocumentFragment();
+    for (const part of text.split(/(\r?\n)/)) {
+      if (warningLine.test(part)) {
+        const span = document.createElement('span');
+        span.className = 'compiler-warning-line';
+        span.textContent = part;
+        fragment.append(span);
+      } else fragment.append(document.createTextNode(part));
+    }
+    output.replaceChildren(fragment);
+  }
+  function start() {
+    const observer = new MutationObserver(records => {
+      const outputs = new Set();
+      const collect = (node, descendants = false) => {
+        const element = node.nodeType === 1 ? node : node.parentElement;
+        if (!element) return;
+        const output = element.closest(selector);
+        if (output) outputs.add(output);
+        if (descendants) element.querySelectorAll(selector).forEach(item => outputs.add(item));
+      };
+      for (const record of records) {
+        collect(record.target);
+        record.addedNodes.forEach(node => collect(node, true));
+      }
+      observer.disconnect();
+      try { outputs.forEach(decorate); }
+      finally { observer.observe(document.body, {childList: true, subtree: true, characterData: true}); }
+    });
+    document.querySelectorAll(selector).forEach(decorate);
+    observer.observe(document.body, {childList: true, subtree: true, characterData: true});
+  }
+  window.CompilerWarnings = {hasWarning};
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true});
+  else start();
+})();

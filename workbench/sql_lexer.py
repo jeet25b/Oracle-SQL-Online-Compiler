@@ -45,17 +45,20 @@ def tokens(source):
         yield {"kind": kind, "text": source[start:i], "start": start, "end": i}
 
 
-def split_statements(source, sqlplus=False, client_command=None):
+def split_statements(source, sqlplus=False, client_command=None, *, infer_block_end=False, slash_terminated=None):
     result, words = [], []
     start, skip_until = 0, 0
     plsql = False
+    block_depth = 0
+    previous_word = ""
 
     def emit(end):
-        nonlocal start, words, plsql
+        nonlocal start, words, plsql, block_depth, previous_word
         part = source[start:end].strip()
         if any(t["kind"] != "comment" for t in tokens(part)):
             result.append(part)
         start, words, plsql = end, [], False
+        block_depth, previous_word = 0, ""
 
     for token in tokens(source):
         if token["start"] < skip_until or token["kind"] == "comment":
@@ -85,9 +88,32 @@ def split_statements(source, sqlplus=False, client_command=None):
         if token["kind"] == "word" and len(words) < 8:
             words.append(token["text"].upper())
         plsql = bool(re.match(r"^(?:BEGIN|DECLARE)\b|^CREATE (?:OR REPLACE )?(?:(?:NON)?EDITIONABLE )?(?:PROCEDURE|FUNCTION|PACKAGE|TRIGGER|TYPE)\b", " ".join(words)))
+        if infer_block_end and plsql and re.match(
+            r"^(?:BEGIN|DECLARE)\b|^CREATE (?:OR REPLACE )?(?:(?:NON)?EDITIONABLE )?TRIGGER\b",
+            " ".join(words),
+        ):
+            word = token["text"].upper() if token["kind"] == "word" else ""
+            if word == "BEGIN" or (word == "CASE" and previous_word != "END"):
+                block_depth += 1
+            if previous_word == "END" and block_depth and (word == "CASE" or token["text"] == ";"):
+                block_depth -= 1
+                if block_depth == 0 and token["text"] == ";":
+                    # A fresh SQL statement is unambiguous here. Leave explicit slash handling below.
+                    following = next((item for item in tokens(source[token["end"]:])
+                                      if item["kind"] != "comment"), None)
+                    if following and following["text"].upper() in {
+                        "CREATE", "ALTER", "DROP", "DECLARE", "SELECT", "WITH", "INSERT",
+                        "UPDATE", "DELETE", "MERGE", "COMMIT", "ROLLBACK", "TRUNCATE",
+                    }:
+                        emit(token["end"])
+                        continue
+            previous_word = word
         if token["kind"] == "symbol" and token["text"] == "/" and line == "/":
             if source[start:token["start"]].strip():
+                count = len(result)
                 emit(token["start"])
+                if slash_terminated is not None and len(result) > count:
+                    slash_terminated.add(count)
             start, words, plsql = token["end"], [], False
         elif token["kind"] == "symbol" and token["text"] == ";" and not plsql:
             emit(token["end"])

@@ -1,0 +1,30 @@
+{% extends "base-dashboard.html" %}
+{% block page_title %}{% if submission_form %}File upload{% else %}Uploaded files{% endif %}{% endblock %}
+{% block page_heading %}{% if submission_form %}File upload{% else %}Uploaded files{% endif %}{% endblock %}
+{% block dashboard_content %}
+{% if submission_form %}
+<section class="content-card">
+  <h2>Submit project or lab files</h2>
+  {% if enrollment_number %}
+  <p>Roll number or enrollment number: {{ enrollment_number }}</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ submission_form.as_p }}
+    <button class="dashboard-help-button" type="submit">Upload both files</button>
+  </form>
+  {% else %}<p>Ask your administrator to add your roll or enrollment number before uploading.</p>{% endif %}
+</section>
+{% endif %}
+<section class="content-card">
+  <h2>{% if submission_form %}Your submissions{% else %}Student submissions{% endif %}</h2>
+  <div class="activity-table-wrap"><table class="activity-table">
+    <thead><tr><th>Student</th><th>Roll / enrollment number</th><th>Class</th><th>Uploaded</th><th>Supporting document</th><th>SQL code</th></tr></thead>
+    <tbody>{% for item in submissions %}
+      <tr><td>{{ item.student.get_full_name|default:item.student.username }}</td><td>{{ item.enrollment_number }}</td><td>{{ item.class_section }}</td><td>{{ item.created_at|date:"M j, Y H:i" }}</td>
+      <td><a href="{% url 'project_submission_download' item.pk 'document' %}">Download document</a></td>
+      <td><a href="{% url 'project_submission_download' item.pk 'code' %}">Download SQL (.txt)</a> · <a href="{% if submission_form %}/portal/student/project-check/{% else %}/portal/teacher/project-runs/{% endif %}?submission={{ item.pk }}">Open in File checker</a></td></tr>
+    {% empty %}<tr><td colspan="6">No files uploaded yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p>Open the SQL text file in <a href="{% if submission_form %}/portal/student/project-check/{% else %}/portal/teacher/project-runs/{% endif %}">File checker</a>.</p>
+</section>
+{% endblock %}

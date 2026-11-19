@@ -4,18 +4,19 @@
 {% block page_intro %}{% if portal_role == "TEACHER" %}Create a question-by-question test for a class, then review student answers.{% else %}Take tests assigned to your classes and submit an answer for every question.{% endif %}{% endblock %}
 {% block dashboard_content %}
 {% include "assessment-styles.html" %}
-<script src="/portal/assets/question-import.js?v=taskwise" defer></script>
+<script src="/portal/assets/question-import.js?v=taskwise-marks-1" defer></script>
 {% if message %}<section class="content-card test-message" role="status">{{ message }}</section>{% endif %}
 {% if portal_role == "TEACHER" %}
-<nav class="ui-view-tabs" aria-label="Test views"><a href="?view=library"{% if test_view == 'library' %} aria-current="page"{% endif %}>Test library &amp; class mapping</a><a href="?view=mappings"{% if test_view == 'mappings' %} aria-current="page"{% endif %}>Class mappings &amp; results</a><a href="?view=create"{% if test_view == 'create' %} aria-current="page"{% endif %}>Create test</a><a href="?view=setup"{% if test_view == 'setup' %} aria-current="page"{% endif %}>Class setup</a><a href="?report=csv">Download CSV report</a></nav>
+<nav class="ui-view-tabs" aria-label="Test views"><a href="?view=library"{% if test_view == 'library' %} aria-current="page"{% endif %}>Test library</a><a href="?view=mappings"{% if test_view == 'mappings' %} aria-current="page"{% endif %}>Class mappings</a><a href="?view=results"{% if test_view == 'results' %} aria-current="page"{% endif %}>Responses</a><a href="?view=report"{% if test_view == 'report' %} aria-current="page"{% endif %}>Report</a><a href="?view=create"{% if test_view == 'create' %} aria-current="page"{% endif %}>Create test</a><a href="?view=setup"{% if test_view == 'setup' %} aria-current="page"{% endif %}>Class setup</a>{% if test_view == 'results' or test_view == 'report' %}<a href="?report=csv">Download CSV report</a>{% endif %}</nav>
+{% if test_view == "results" or test_view == "report" %}<form method="get" class="test-result-filters"><input type="hidden" name="view" value="{{ test_view }}"><label>Class<select name="result_class"><option value="">All my classes</option>{% for section in teaching_classes %}<option value="{{ section.pk }}"{% if result_class == section.pk|stringformat:"s" %} selected{% endif %}>{{ section.display_label }}</option>{% endfor %}</select></label><label>Student name or ID<input name="result_student" type="search" value="{{ result_student }}" maxlength="150"></label><button class="ui-secondary-action" type="submit">Apply filters</button><a href="?view={{ test_view }}">Reset</a></form>{% endif %}
 {% if test_view == "library" %}{% include "assessment-library.html" %}{% endif %}
-{% if test_view == "mappings" %}
+{% if test_view == "mappings" or test_view == "results" or test_view == "report" %}
 
 
-<section class="content-card"><div class="section-heading"><div><p class="section-kicker">YOUR TESTS</p><h2>Tests and responses</h2></div><span class="count-pill">{{ tests|length }} tests</span></div>
-  {% if has_tests %}<form method="post" action="/portal/tests/" class="test-answer-input-setting" data-test-form><input type="hidden" name="csrfmiddlewaretoken" value=""><input type="hidden" name="action" value="configure_all_test_answer_input"><label class="test-publish"><input type="checkbox" name="allow_typed_answer"{% if all_tests_allow_typed %} checked{% endif %}> Allow typed answers in History for all my tests</label><button class="test-primary-button" type="submit">Apply to all tests</button></form>{% endif %}
-  {% if tests %}<div class="test-list">{% for test in tests %}<article class="test-card"><div class="test-card-heading"><div><h3>{{ test.title }}</h3><p>{{ test.class_section.course.name }} · {{ test.class_section.name }} · {{ test.questions.count }} questions</p></div><span class="test-state {% if test.published %}is-published{% endif %}">{% if test.published %}Published{% else %}Draft{% endif %}</span></div><p class="test-instructions">{{ test.schedule_label }}</p>{% if test.instructions %}<p class="test-instructions">{{ test.instructions }}</p>{% endif %}<ol class="test-question-preview">{% for question in test.questions.all %}<li>{{ question.prompt }}</li>{% endfor %}</ol>
-    <p class="test-instructions">Grading: {{ test.grading_label }} · {{ test.total_marks }} marks</p><form method="post" action="/portal/tests/" class="test-answer-input-setting" data-test-form><input type="hidden" name="csrfmiddlewaretoken" value=""><input type="hidden" name="action" value="configure_test_answer_input"><input type="hidden" name="test_id" value="{{ test.pk }}"><label class="test-publish"><input type="checkbox" name="allow_typed_answer"{% if test.allow_typed_answer %} checked{% endif %}> Allow typed answers in History for this test (all questions)</label><button class="test-primary-button" type="submit">Save answer input setting</button></form><details class="test-responses"><summary>Sample table setup (optional)</summary><form method="post" action="/portal/tests/" class="test-form" data-test-form><input type="hidden" name="csrfmiddlewaretoken" value=""><input type="hidden" name="action" value="configure_test_sample"><input type="hidden" name="test_id" value="{{ test.pk }}"><label>Setup SQL<textarea name="sample_schema" rows="5">{{ test.sample_schema }}</textarea></label><small>Applies to new sandboxes. Existing test sessions keep their current tables.</small><button class="ui-secondary-action" type="submit">Save sample setup</button></form></details><details class="test-responses"><summary>Student responses ({{ test.attempts.count }})</summary>
+<section class="content-card"><div class="section-heading"><div><p class="section-kicker">YOUR TESTS</p><h2>{% if test_view == "results" %}Test results and student responses{% elif test_view == "report" %}Tabular test reports{% else %}Class mappings{% endif %}</h2></div><span class="count-pill">{{ tests|length }} tests</span></div>
+  {% if test_view == "mappings" and has_tests %}<form method="post" action="/portal/tests/" class="test-answer-input-setting" data-test-form><input type="hidden" name="csrfmiddlewaretoken" value=""><input type="hidden" name="action" value="configure_all_test_answer_input"><label class="test-publish"><input type="checkbox" name="allow_typed_answer"{% if all_tests_allow_typed %} checked{% endif %}> Allow typed answers in History for all my tests</label><button class="test-primary-button" type="submit">Apply to all tests</button></form>{% endif %}
+  {% if tests %}<div class="test-list">{% for test in tests %}<article class="test-card"><div class="test-card-heading"><div><h3>{{ test.title }}</h3><p class="test-full-class-label">Class: {{ test.class_section.display_label|default:test.course.name }} · {{ test.questions.count }} questions</p></div><span class="test-state {% if test.published %}is-published{% endif %}">{% if test.published %}Published{% else %}Draft{% endif %}</span></div><p class="test-instructions">{{ test.schedule_label }}</p>{% if test.instructions %}<p class="test-instructions">{{ test.instructions }}</p>{% endif %}{% if test_view == "mappings" %}<ol class="test-question-preview">{% for question in test.questions.all %}<li>{{ question.prompt }}</li>{% endfor %}</ol>{% endif %}
+    <p class="test-instructions">Grading: {{ test.grading_label }} · {{ test.total_marks }} marks</p>{% if test_view == "mappings" %}<form method="post" action="/portal/tests/" class="test-answer-input-setting" data-test-form><input type="hidden" name="csrfmiddlewaretoken" value=""><input type="hidden" name="action" value="configure_test_answer_input"><input type="hidden" name="test_id" value="{{ test.pk }}"><label class="test-publish"><input type="checkbox" name="allow_typed_answer"{% if test.allow_typed_answer %} checked{% endif %}> Allow typed answers in History for this test (all questions)</label><button class="test-primary-button" type="submit">Save answer input setting</button></form><details class="test-responses"><summary>Sample table setup (optional)</summary><form method="post" action="/portal/tests/" class="test-form" data-test-form><input type="hidden" name="csrfmiddlewaretoken" value=""><input type="hidden" name="action" value="configure_test_sample"><input type="hidden" name="test_id" value="{{ test.pk }}"><label>Setup SQL<textarea name="sample_schema" rows="5">{{ test.sample_schema }}</textarea></label><small>Applies to new sandboxes. Existing test sessions keep their current tables.</small><button class="ui-secondary-action" type="submit">Save sample setup</button></form></details>{% endif %}{% if test_view == "report" %}{% include "test-results-table.html" %}{% endif %}{% if test_view == "results" %}{% include "test-reevaluation-history.html" %}<details class="test-responses"{% if test.submitted_response_count %} open{% endif %}><summary>Student responses ({{ test.attempts.count }}) · {{ test.submitted_response_count }} submitted · {{ test.class_section.display_label|default:test.course.name }}</summary>
       {% if test.attempts.count > 0 %}
       <form method="post" action="/portal/tests/" style="margin: 8px 0;" data-test-form>
         <input type="hidden" name="csrfmiddlewaretoken" value="">
@@ -23,26 +24,7 @@
         <input type="hidden" name="test_id" value="{{ test.pk }}">
         <button class="test-primary-button" type="submit" style="font-size: 11px; padding: 5px 10px;">✉ Email Results to All Students</button>
       </form>
-      {% endif %}{% for attempt in test.attempts.all %}<article class="test-response">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong>{{ attempt.student.get_full_name|default:attempt.student.username }}</strong>
-          {% if attempt.submitted_at and attempt.student.email %}
-          <form method="post" action="/portal/tests/" style="display:inline;" data-test-form>
-            <input type="hidden" name="csrfmiddlewaretoken" value="">
-            <input type="hidden" name="action" value="email_single_student_result">
-            <input type="hidden" name="attempt_id" value="{{ attempt.pk }}">
-            <button class="test-primary-button test-secondary-button" type="submit" style="font-size: 10px; padding: 3px 7px;">✉ Email Result</button>
-          </form>
-          <form method="post" action="/portal/tests/" style="display:inline; margin-left:6px;" data-test-form>
-            <input type="hidden" name="csrfmiddlewaretoken" value="">
-            <input type="hidden" name="action" value="toggle_full_duration">
-            <input type="hidden" name="attempt_id" value="{{ attempt.pk }}">
-            <button class="test-primary-button test-secondary-button" type="submit" style="font-size: 10px; padding: 3px 7px;" title="Toggle between full time duration and scheduled end time only">
-              {% if attempt.allow_full_duration %}⏱ Full Time (Click for End-Time Only){% else %}⏱ End-Time Only (Click for Full Time){% endif %}
-            </button>
-          </form>
-          {% endif %}
-        </div><small>{% if attempt.submitted_at %}Submitted {{ attempt.submitted_at|date:"M j, Y · g:i A" }}{% else %}{% if attempt.status == "suspended" %}Suspended by another activity{% else %}In progress{% endif %}{% endif %}{% if attempt.score != None %} · Score {{ attempt.score }} / {{ test.total_marks }}{% elif attempt.submitted_at and test.grading_mode != "manual" %} · Automatic grading pending review{% endif %}</small>{% for answer in attempt.answers.all %}<div><b>{{ answer.question.position }}.</b> {{ answer.question.prompt }}<p>{{ answer.answer|default:"No answer" }}</p>{% if answer.question.expected_sql %}<details><summary>Reference SQL</summary><pre class="test-reference-sql">{{ answer.question.expected_sql }}</pre></details>{% endif %}{% if answer.score != None %}<small>{% if answer.is_correct %}Correct{% else %}Incorrect{% endif %} · {{ answer.score }} / {{ answer.question.marks }}</small>{% endif %}{% if answer.feedback %}<p class="test-feedback">{{ answer.feedback }}</p>{% endif %}</div>{% endfor %}</article>{% empty %}<p class="muted-note">No students have submitted this test yet.</p>{% endfor %}</details>
+      {% endif %}{% for attempt in test.attempts.all %}{% include "test-student-result.html" %}{% empty %}<p class="muted-note">No student responses for this class mapping yet. Check the other class mappings above for submitted responses.</p>{% endfor %}</details>{% endif %}
   </article>{% endfor %}</div>{% else %}<div class="empty-state"><strong>No tests created yet</strong><p>Choose Create test to add your first assessment.</p></div>{% endif %}
 </section>
 {% endif %}
@@ -66,7 +48,7 @@
           <input name="title" maxlength="200" required placeholder="e.g., SQL Joins & Subqueries Mid-Term">
         </label>
         <p class="test-file-hint">Save the complete test first. Select classes and labs from the Test library; one mapping includes every question.</p>
-        <label>Suggested time (minutes)
+        <label>Time limit (minutes)
           <input name="duration" type="number" min="1" max="600" value="60">
         </label>
         <label>Evaluation / Grading method
@@ -159,6 +141,7 @@
           <input type="checkbox" name="allow_typed_answer">
           <span><b>Allow typed answers in History</b><br><small style="color:var(--muted); font-weight:normal;">Permits students to type or paste answers manually from query history.</small></span>
         </label>
+        <label class="toggle-card"><input type="checkbox" name="allow_unexecuted_statements" checked><span><b>Allow students to save/submit unexecuted statements</b><br><small style="color:var(--muted);font-weight:normal;">Students may save or submit typed SQL without running it first. Automatic grading evaluates the statement against the reference answer.</small></span></label>
         <label class="toggle-card">
           <input type="checkbox" name="send_email_notification" value="1">
           <span><b>Send email notification to students</b><br><small style="color:var(--muted); font-weight:normal;">Alert enrolled students via Gmail SMTP when test is created (Off by default).</small></span>
@@ -198,7 +181,7 @@
         <div>
           <h3 class="test-card-title">{{ test.title }}</h3>
           <div class="card-badges-row">
-            <span class="card-pill-badge badge-course">{{ test.class_section.course.name|default:test.course.name }}{% if test.class_section %} · {{ test.class_section.name }}{% endif %}</span>
+            <span class="card-pill-badge badge-course">{{ test.class_section.display_label|default:test.course.name }}</span>
             <span class="card-pill-badge">📋 {{ test.questions.count }} Questions</span>
             <span class="card-pill-badge badge-marks">🎯 {{ test.total_marks }} Marks</span>
             <span class="card-pill-badge">⏱ {{ test.duration_minutes }} Mins</span>
@@ -212,6 +195,7 @@
       {% if test.instructions %}<p class="test-instructions" style="margin-top:10px;">{{ test.instructions }}</p>{% endif %}
 
       {% if test.student_attempt and test.student_attempt.submitted_at %}
+      {% if test.student_attempt.result_published_at %}
       <div class="test-score-banner">
         <div class="score-banner-top">
           <div>
@@ -247,10 +231,14 @@
               {% endif %}
             </div>
             {% if answer.feedback %}<p class="test-feedback" style="margin:4px 0 0;">{{ answer.feedback }}</p>{% endif %}
+            <pre class="test-student-sql">{{ answer.answer|default:"No answer submitted" }}</pre>
+            {% if answer.objection %}<div class="test-objection"><strong>Your objection</strong><p>{{ answer.objection }}</p>{% if answer.objection_reviewed_at %}<strong>Teacher reply</strong><p>{{ answer.objection_reply }}</p>{% else %}<p class="muted-note">Awaiting teacher review.</p>{% endif %}</div>{% endif %}
+            {% if not answer.objection or answer.objection_reviewed_at %}<details><summary>Raise an objection for this question</summary><form method="post" action="/portal/tests/" class="test-result-review" data-test-form>{% csrf_token %}<input type="hidden" name="action" value="test_question_objection"><input type="hidden" name="answer_id" value="{{ answer.pk }}"><label>Explain your objection<textarea name="objection" rows="3" maxlength="5000" required></textarea></label><button class="ui-secondary-action" type="submit">Submit objection</button></form></details>{% endif %}
           </article>
           {% endfor %}
         </div>
       </details>
+      {% else %}<p class="test-submitted" role="status">Test submitted. Awaiting teacher review and publication of your result.</p>{% endif %}
       {% elif test.student_attempt and not test.student_attempt.submitted_at %}
       <div class="test-score-banner" style="background:color-mix(in srgb, #f59e0b 10%, var(--surface-2)); border-color:color-mix(in srgb, #f59e0b 35%, transparent);">
         <div class="score-banner-top">
@@ -287,6 +275,10 @@
 </section>
 {% endif %}
 <style>
+.test-result-filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:16px 0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)}.test-result-filters label{display:grid;gap:6px}.test-result-filters input,.test-result-filters select{padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);max-width:100%;box-sizing:border-box}.test-result-filters input:focus-visible,.test-result-filters select:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
+.dashboard-main,.dashboard-content,.test-list,.test-card,.test-tabular-report{min-width:0;max-width:100%;box-sizing:border-box}.test-report-help{color:var(--muted);font-size:12px}.test-report-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}.test-report-controls button{padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);cursor:pointer}.test-report-controls button:hover{background:color-mix(in srgb,var(--accent-strong) 12%,var(--surface))}.test-report-controls button:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
+.test-tabular-report{margin:16px 0;color:var(--text)}.test-tabular-report>summary{cursor:pointer;font-weight:700;padding:10px 0;color:var(--accent-strong)}.test-report-scroll{overflow-x:scroll;overflow-y:auto;width:100%;min-width:0;max-width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:8px;scrollbar-color:var(--muted) var(--surface)}.test-report-scroll:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}.test-results-table{width:max-content;min-width:100%;border-collapse:collapse;background:var(--surface);color:var(--text);font-size:12px}.test-results-table caption{text-align:left;padding:12px;white-space:normal;background:var(--surface-2);color:var(--text)}.test-results-table th,.test-results-table td{padding:10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;color:var(--text)}.test-results-table thead th{background:var(--surface-2);color:var(--text)}.test-results-table tbody tr:hover{background:color-mix(in srgb,var(--accent-strong) 8%,var(--surface));color:var(--text)}.test-review-link{color:var(--accent-strong)}.test-review-link:hover{text-decoration:underline}.test-review-link:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
+.test-student-result{margin:10px 0;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text)}.test-student-result>summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px;cursor:pointer;color:var(--text)}.test-student-result>summary:hover{background:color-mix(in srgb,var(--accent-strong) 9%,var(--surface))}.test-student-result[open]>summary{background:color-mix(in srgb,var(--accent-strong) 18%,var(--surface));border-left:4px solid var(--accent-strong)}.test-student-result>summary:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}.test-student-score{font-weight:700;color:var(--accent-strong)}.test-student-result>summary small{color:var(--muted)}.test-result-review{display:grid;gap:12px;padding:12px}.test-review-question{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text)}.test-result-review label{display:grid;gap:6px}.test-result-review input,.test-result-review textarea{box-sizing:border-box;width:100%;padding:9px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font:inherit}.test-result-review input:focus-visible,.test-result-review textarea:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}.test-student-sql{margin:0;padding:10px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:7px;white-space:pre-wrap;overflow-wrap:anywhere}.test-objection{padding:10px;border-left:3px solid var(--accent-strong);background:var(--surface);color:var(--text)}.test-objection p{white-space:pre-wrap;overflow-wrap:anywhere}.test-review-actions{display:flex;flex-wrap:wrap;gap:10px}
   .test-create-card,.test-list,.class-setup-card{margin-bottom:16px}.test-answer-input-setting{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);color:var(--text)}.test-answer-input-setting .test-primary-button{font:inherit;font-size:12px;padding:7px 11px;border:1px solid var(--accent-strong);background:var(--surface);color:var(--text)}.test-answer-input-setting .test-primary-button:hover,.test-answer-input-setting .test-primary-button:focus-visible{background:color-mix(in srgb,var(--accent-strong) 14%,var(--surface));color:var(--text);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-strong) 16%,transparent)}.class-setup-card>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none}.class-setup-card>summary::-webkit-details-marker{display:none}.class-setup-card>summary span:first-child{display:grid;gap:4px}.class-setup-card>summary b{font-size:14px}.class-setup-card>summary small{font-size:11px;color:var(--muted,#91a3bd)}.class-setup-card[open]>summary{margin-bottom:14px}.test-form{display:grid;gap:14px}.test-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.test-form label,.test-answer-question{display:grid;gap:7px;color:var(--muted,#91a3bd);font-size:12px;font-weight:600}.test-form input:not([type=checkbox]),.test-form select,.test-form textarea{width:100%;border:1px solid var(--border,#2a3d56);border-radius:9px;padding:10px 12px;background:var(--surface-2,#0e1a29);color:var(--text,#dce6f4);font:inherit}.test-form input[type=file]{padding:8px}.test-file-hint{color:var(--muted,#91a3bd);font-size:11px;font-weight:400;line-height:1.5}.test-form textarea{resize:vertical;line-height:1.5}.test-question-editor{display:grid;gap:8px}.test-question-row{display:grid;gap:9px;border:1px solid var(--border,#2a3d56);border-radius:10px;padding:12px}.test-question-row span,.test-answer-question span{color:var(--accent-strong);font-size:11px}.test-weekdays,.class-student-picker{display:flex;flex-wrap:wrap;gap:10px;border:1px solid var(--border,#2a3d56);border-radius:9px;padding:10px}.test-weekdays legend,.class-student-picker legend{padding:0 5px;color:var(--muted,#91a3bd);font-size:11px}.test-weekdays label,.class-student-picker label{display:flex;align-items:center;gap:5px}.class-student-picker{max-height:180px;overflow:auto}.class-student-picker p{margin:0}.test-question-preview{margin:12px 0 0;padding-left:22px;color:var(--text,#dce6f4);font-size:12px;line-height:1.6}.test-question-preview li{padding-left:3px;white-space:pre-wrap}.test-publish{display:flex!important;align-items:center;gap:8px!important}.test-primary-button{justify-self:start;border:0;border-radius:9px;padding:10px 16px;background:var(--accent-strong);color:var(--on-accent);font-weight:700;cursor:pointer}.test-message{margin-bottom:12px;color:var(--status-warning)}.test-list{display:grid;gap:10px}.test-card{border:1px solid var(--border,#2a3d56);border-radius:11px;padding:14px}.test-card-heading{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}.test-card h3{margin:0 0 5px;font-size:15px}.test-card-heading p,.test-instructions{margin:0;color:var(--muted,#91a3bd);font-size:12px;line-height:1.5}.test-state{white-space:nowrap;border:1px solid var(--border,#2a3d56);border-radius:999px;padding:4px 8px;color:var(--muted,#91a3bd);font-size:10px}.test-state.is-published{color:var(--status-success);border-color:#28664f}.test-responses{margin-top:12px;border-top:1px solid var(--border,#2a3d56);padding-top:10px}.test-responses summary{cursor:pointer;color:var(--accent-strong);font-size:12px;font-weight:700}.test-response{display:grid;gap:8px;border-bottom:1px solid var(--border,#2a3d56);padding:12px 0;font-size:12px}.test-response small{color:var(--muted,#91a3bd)}.test-response p{margin:5px 0 0;white-space:pre-wrap}.test-feedback{color:var(--muted,#91a3bd)}.test-answer-question{margin:12px 0}.test-answer-question strong{color:var(--text,#dce6f4);white-space:pre-wrap}.test-submitted{margin-top:12px;color:var(--status-success);font-size:12px}.test-graded-answers{display:grid;gap:8px;margin-top:10px}.test-graded-answers article{display:grid;gap:5px;padding:9px;border:1px solid var(--border,#2a3d56);border-radius:8px;background:var(--surface-2,#0e1a29);color:var(--text,#dce6f4);font-size:12px}.test-graded-answers span{color:var(--status-success)}.test-graded-answers small{color:var(--muted,#91a3bd)}.test-closed{margin-top:12px;color:var(--status-warning)}.student-test-form{margin-top:12px}@media(max-width:700px){.test-form-grid{grid-template-columns:1fr}.test-card-heading{align-items:flex-start;flex-direction:column}}
 .test-reference-sql{max-height:240px;overflow:auto;padding:10px;border:1px solid var(--border,#2a3d56);border-radius:8px;background:var(--surface-2,#0e1a29);color:var(--text,#dce6f4);white-space:pre-wrap}.test-question-row label{display:grid;gap:7px;color:var(--muted,#91a3bd);font-size:12px;font-weight:600}.test-graded-answers{display:grid;gap:8px;margin-top:10px}.test-graded-answers article{display:grid;gap:5px;padding:9px;border:1px solid var(--border,#2a3d56);border-radius:8px;background:var(--surface-2,#0e1a29);color:var(--text,#dce6f4);font-size:12px}.test-graded-answers span{color:var(--status-success)}.test-graded-answers small{color:var(--muted,#91a3bd)}
 
@@ -341,6 +333,7 @@
   color: #f59e0b;
   border-color: color-mix(in srgb, #f59e0b 30%, transparent);
 }
+.test-full-class-label, .card-pill-badge.badge-course { white-space: normal; overflow-wrap: anywhere; max-width: 100%; box-sizing: border-box; }
 .card-pill-badge.badge-course {
   background: color-mix(in srgb, var(--accent-strong) 14%, var(--surface));
   color: var(--text);
@@ -411,7 +404,7 @@
 }
 .test-progress-bar {
   height: 100%;
-  background: linear-gradient(90deg, #10b981, #34d399);
+  background: var(--surface, #0c1727);
   border-radius: 999px;
   transition: width 0.4s ease;
 }
@@ -717,7 +710,7 @@ document.querySelectorAll('.live-card-timer').forEach(elem => {
 
 </script>
 <script>
-(()=>{const csrf=document.cookie.split('; ').find(x=>x.startsWith('ora_csrf='));const token=csrf?decodeURIComponent(csrf.slice('ora_csrf='.length)):'';document.querySelectorAll('[data-test-form] input[name="csrfmiddlewaretoken"]').forEach(x=>x.value=token);const list=document.querySelector('[data-question-list]');const add=document.querySelector('[data-add-question]');const questionFile=document.querySelector('[data-question-file]');const syncQuestionRequirements=()=>{if(!list)return;const hasFile=!!questionFile?.files?.length;list.querySelectorAll('textarea[name="question"]').forEach(x=>{x.required=!hasFile;});};if(list&&add){let index=1;
+(()=>{const csrf=document.cookie.split('; ').find(x=>x.startsWith('ora_csrf='));const token=csrf?decodeURIComponent(csrf.slice('ora_csrf='.length)):'';document.querySelectorAll('[data-test-form] input[name="csrfmiddlewaretoken"]').forEach(x=>{if(token)x.value=token;});const list=document.querySelector('[data-question-list]');const add=document.querySelector('[data-add-question]');const questionFile=document.querySelector('[data-question-file]');const syncQuestionRequirements=()=>{if(!list)return;const hasFile=!!questionFile?.files?.length;list.querySelectorAll('textarea[name="question"]').forEach(x=>{x.required=!hasFile;});};if(list&&add){let index=1;
 const bulkInput = document.getElementById('bulkMarksInput');
 const applyBulkBtn = document.getElementById('applyBulkMarksBtn');
 if (applyBulkBtn && bulkInput) {
@@ -735,4 +728,40 @@ add.addEventListener('click',()=>{index++;const row=document.createElement('div'
 <script>
 (()=>{const mode=document.querySelector('[name="grading_mode"]');const list=document.querySelector('[data-question-list]');if(!mode||!list)return;const sync=()=>list.querySelectorAll('textarea[name="expected_sql"]').forEach(field=>{field.required=mode.value!=='manual';});mode.addEventListener('change',sync);new MutationObserver(sync).observe(list,{childList:true,subtree:true});sync();})();
 </script>
+
+<script>
+document.querySelectorAll('[data-reevaluation-status]').forEach(node=>{
+  if(!['queued','running'].includes(node.dataset.jobState))return;
+  const poll=async()=>{try{
+    const response=await fetch('/portal/tests/?reevaluation_job='+node.dataset.reevaluationStatus,{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)throw Error('Status unavailable');
+    const job=await response.json();node.textContent=job.status+(job.total?` · ${job.completed}/${job.total} questions`:'');
+    if(['queued','running'].includes(job.status)){setTimeout(poll,3000);return;}
+    node.textContent=job.status+(job.error?' · '+job.error:'');
+    const link=document.createElement('a');link.href='?view=results';link.textContent=' Refresh to view output and proposed marks';node.after(link);
+  }catch(error){node.textContent='Unable to check status. Refresh to retry.';}};
+  setTimeout(poll,1000);
+});
+document.querySelectorAll('[data-report-scroll]').forEach(button=>button.addEventListener('click',()=>{
+  const table=button.closest('.test-tabular-report').querySelector('.test-report-scroll');
+  table.scrollBy({left:Number(button.dataset.reportScroll)*table.clientWidth*.8,behavior:'smooth'});
+}));
+if(/^#student-result-\d+$/.test(location.hash)){
+  const panel=document.getElementById(location.hash.slice(1));
+  if(panel){const parent=panel.closest('.test-responses');if(parent)parent.open=true;panel.open=true;requestAnimationFrame(()=>panel.scrollIntoView({block:'start'}));}
+}
+document.querySelectorAll('[data-review-attempt]').forEach(link=>link.addEventListener('click',event=>{
+  const panel=document.getElementById('student-result-'+link.dataset.reviewAttempt);
+  if(!panel)return;
+  event.preventDefault();
+  const parent=panel.closest('.test-responses');if(parent)parent.open=true;
+  document.querySelectorAll('[data-student-result]').forEach(other=>{other.open=other===panel;});
+  const summary=panel.querySelector('summary');summary.focus({preventScroll:true});
+  panel.scrollIntoView({behavior:'smooth',block:'start'});
+}));
+document.querySelectorAll('[data-student-result]').forEach(panel=>panel.addEventListener('toggle',()=>{
+  if(panel.open) document.querySelectorAll('[data-student-result]').forEach(other=>{if(other!==panel)other.open=false;});
+}));
+</script>
+
 {% endblock %}

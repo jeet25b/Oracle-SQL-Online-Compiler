@@ -33,6 +33,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "workbench.tab_auth.CompilerTabMiddleware",
     "workbench.middleware.StudentClassSelectionMiddleware",
     "workbench.middleware.StudentSessionLimitMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",

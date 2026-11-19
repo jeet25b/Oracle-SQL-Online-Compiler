@@ -12,29 +12,29 @@
   </script>
   <link rel="stylesheet" href="/portal/assets/palette.css">
   <link rel="stylesheet" href="/portal/assets/portal-3d.css?v=20261031-professional-3">
-  <link rel="stylesheet" href="/portal/assets/theme.css?v=20261031-single-history-scroll">
-  <link rel="stylesheet" href="/global-controls.css?v=20261026-themed-history-controls">
+  <link rel="stylesheet" href="/portal/assets/theme.css?v=20261114-portal-medium-weight">
+  <link rel="stylesheet" href="/global-controls.css?v=20261119-yellow-warnings">
   <link rel="stylesheet" href="/portal/assets/oracle-sql-ide.css?v=20261024-terminal-text-color">
-  <link rel="stylesheet" href="/portal/assets/oracle-sql-ide-extra.css?v=20261027-shared-code-view">
-  <link rel="stylesheet" href="/portal/assets/oracle-sql-ide-layout.css?v=20261102-layout-refresh-1">
-  <link rel="stylesheet" href="/portal/assets/theme-controls.css?v=20261031-professional-3">
+  <link rel="stylesheet" href="/portal/assets/oracle-sql-ide-extra.css?v=20261114-terminal-disconnect">
+  <link rel="stylesheet" href="/portal/assets/oracle-sql-ide-layout.css?v=20261116-fullscreen-connection-indicator-3">
+  <link rel="stylesheet" href="/portal/assets/theme-controls.css?v=20261114-portal-medium-weight">
   <link rel="stylesheet" href="/portal/assets/compiler-icon-controls.css?v=20261018">
   <script src="/portal/assets/palette.js" defer></script>
-  <script src="/portal/assets/theme.js?v=20261031-professional-3" defer></script>
+  <script src="/portal/assets/theme.js?v=20261114-header-groups" defer></script>
   <script src="/portal/assets/theme-controls.js?v=20261031-professional-3" defer></script>
-  <script src="/portal/assets/search-suggestions.js?v=20261028-search-everywhere" defer></script>
-  <script src="/global-controls.js?v=20261031-terminal-copy-newlines" defer></script>
+  <script src="/portal/assets/search-suggestions.js?v=20261112-searchable-dropdowns" defer></script>
+  <script src="/global-controls.js?v=20261119-yellow-warnings" defer></script>
   <script src="/portal/assets/editor-assist.js?v=20261026-debounced-completion" defer></script>
   <script src="/portal/assets/workspace-core.js?v=20261019-comment-prompts" defer></script>
-  <link rel="stylesheet" href="/portal/assets/workspace-ui.css?v=20261031-professional-3">
+  <link rel="stylesheet" href="/portal/assets/workspace-ui.css?v=20261114-portal-medium-weight">
   <script src="/portal/assets/workspace-session-ui.js?v=20261031-professional-3" defer></script>
   <script src="/portal/assets/workspace-daily-task.js?v=20261101-typing-sandbox" defer></script>
-  <script src="/portal/assets/workspace-ui.js?v=20261031-professional-3" defer></script>
+  <script src="/portal/assets/workspace-ui.js?v=20261114-action-message-focus" defer></script>
   <link rel="stylesheet" href="/portal/assets/history-sql.css?v=20261110-history-renderer">
   <script src="/portal/assets/history-sql.js?v=20261110-history-renderer" defer></script>
-  <script src="/portal/assets/oracle-sql-ide.js?assessment=typing-only&v=20261031-professional-3" defer></script>
+  <script src="/portal/assets/oracle-sql-ide.js?v=20261119-yellow-warnings" defer></script>
   <link rel="stylesheet" href="/portal/assets/setup-guide.css?v=20261030-no-overlap">
-  <script src="/portal/assets/setup-guide.js?v=20261101-no-connect-notice" defer></script>
+  <script src="/portal/assets/setup-guide.js?v=20261114-first-visit" defer></script>
 
 <style>
   /* Executive Oracle SQLCL Terminal Redesign */
@@ -80,18 +80,18 @@
   .terminal-main-title {
     font-size: 13px;
     font-weight: 700;
-    color: #f1f5f9;
+    color: var(--ide-text);
   }
   .terminal-oracle-badge {
     display: inline-block;
     padding: 2px 8px;
     border-radius: 6px;
-    background: #1e293b;
-    color: #38bdf8;
+    background: var(--ide-panel-2);
+    color: var(--ide-text);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.3px;
-    border: 1px solid #334155;
+    border: 1px solid var(--ide-border);
   }
   .syntax-color-legend {
     font-size: 11px;
@@ -142,19 +142,19 @@
     gap: 6px;
     padding: 4px 10px;
     border-radius: 7px;
-    background: #131d33;
-    border: 1px solid #24344d;
+    background: var(--ide-panel-2);
+    border: 1px solid var(--ide-border);
     font-size: 11px;
     font-weight: 600;
-    color: #cbd5e1;
+    color: var(--ide-text);
     cursor: pointer;
     user-select: none;
     transition: background 0.15s, border-color 0.15s;
   }
   .sqlplus-toolbar-check:hover {
-    background: #1a2744;
-    border-color: #3b82f6;
-    color: #f8fafc;
+    background: color-mix(in srgb,var(--ide-accent) 10%,var(--ide-panel));
+    border-color: var(--ide-accent);
+    color: var(--ide-text);
   }
   .sqlplus-toolbar-actions .tool-button {
     padding: 6px 12px;
@@ -194,8 +194,8 @@
   }
   
   .terminal-prompt {
-    background: #0d1629;
-    border-top: 1px solid #1e293b;
+    background: var(--ide-panel);
+    border-top: 1px solid var(--ide-border);
     padding: 12px 16px;
     display: flex;
     align-items: center;
@@ -206,7 +206,7 @@
     align-items: center;
     padding: 5px 10px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--ide-accent, #6366f1) 20%, #111d33);
+    background: color-mix(in srgb, var(--ide-accent, #6366f1) 20%, var(--ide-panel));
     color: var(--ide-accent, #818cf8);
     font-family: 'DM Mono', Consolas, monospace;
     font-size: 12px;
@@ -219,8 +219,8 @@
     flex: 1;
     min-width: 0;
     position: relative;
-    background: #070c18;
-    border: 1px solid #24344d;
+    background: var(--ide-panel-2);
+    border: 1px solid var(--ide-border);
     border-radius: 8px;
     --terminal-input-padding-block: 8px;
     --terminal-input-padding-inline: 12px;
@@ -239,7 +239,7 @@
     background: transparent;
     border: none;
     outline: none;
-    color: #f8fafc;
+    color: var(--ide-text);
     font-family: 'DM Mono', Consolas, monospace;
     font-size: 13px;
     width: 100%;
@@ -535,38 +535,7 @@
 </style>
 
 
-<style id="quickFix">
-  .welcome-hub-title, .welcome-hub-pill, .dashboard-welcome-hub h2, .dashboard-welcome-hub p { display: none !important; }
-  .dashboard-welcome-hub { background: transparent !important; border: none !important; padding: 0 !important; margin: 8px 0 !important; }
-  .teacher-quick-actions, .student-quick-actions, .welcome-hub-actions { display: flex !important; gap: 16px !important; flex-wrap: wrap !important; margin: 12px 0 24px !important; }
-  .teacher-action-chip, .student-action-chip, .hub-btn {
-    display: inline-flex !important; align-items: center !important; gap: 10px !important;
-    padding: 11px 20px !important; margin-right: 14px !important; margin-bottom: 12px !important;
-    border-radius: 12px !important; font-size: 13.5px !important; font-weight: 700 !important;
-    text-decoration: none !important; background: #111d2e !important; color: #f1f5f9 !important;
-    border: 1px solid #283e58 !important; box-shadow: 0 4px 12px rgba(0,0,0,0.25) !important;
-    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
-    white-space: nowrap !important;
-  }
-  .teacher-action-chip:hover, .student-action-chip:hover, .hub-btn:hover {
-    transform: translateY(-2px) !important; border-color: #38bdf8 !important;
-    box-shadow: 0 6px 18px rgba(56, 189, 248, 0.3) !important; color: #ffffff !important; text-decoration: none !important;
-  }
-  .teacher-action-chip.chip-primary, .student-action-chip.chip-primary, .hub-btn-primary {
-    background: #6366f1 !important; color: #ffffff !important; border-color: #6366f1 !important;
-    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4) !important;
-  }
-  .chip-icon, .hub-btn span { text-decoration: none !important; }
-  .terminal-input-wrap { padding: 0 !important; font-size: var(--sqlcl-font-size, 14px) !important; }
-  #terminalInputHighlight, #terminalInput {
-    box-sizing: border-box !important; margin: 0 !important; padding: 10px 14px !important;
-    border: none !important; outline: none !important; font-family: Consolas, monospace !important;
-    font-size: var(--sqlcl-font-size, 14px) !important; font-weight: 400 !important; line-height: 1.4 !important;
-    letter-spacing: 0px !important; tab-size: 4 !important; white-space: pre-wrap !important;
-  }
-  #terminalInputHighlight * { font-family: inherit !important; font-weight: 400 !important; }
-  #terminalInput { position: relative !important; z-index: 2 !important; background: transparent !important; color: transparent !important; caret-color: #38bdf8 !important; }
-</style>
+
 <script id="terminalCursorSync">
   (function() {
     function sync() {
@@ -585,19 +554,38 @@
     setInterval(sync, 400);
   })();
 </script>
+  <link rel="stylesheet" href="/portal/assets/compiler-introduction.css?v=20261114">
+  <script src="/portal/assets/compiler-introduction.js?v=20261114-first-visit" defer></script>
+  <script src="/portal/assets/compiler-header.js?v=20261114" defer></script>
+  <link rel="stylesheet" href="/portal/assets/compiler-feature-tour.css?v=20261114-visible-target">
+  <script src="/portal/assets/compiler-feature-tour.js?v=20261114-role-filter" defer></script>
+  <script src="/portal/assets/compiler-onboarding.js?v=20261114" defer></script>
 </head>
 
 <body class="oracle-ide-page professional-ui" data-user-id="{{ request.user.pk }}" data-login-id="{{ request.user.last_login|date:'U.u' }}" data-teacher="{{ is_teacher|yesno:'true,false' }}" data-student="{{ is_student|yesno:'true,false' }}" data-can-manage-compiler-tabs="{{ can_manage_compiler_tabs|yesno:'true,false' }}">
   <div class="ide-shell" id="ideShell">
     <header class="ide-topbar" id="ideTopbar">
-      <a class="ide-brand" href="/online-compiler" aria-label="Back to compiler selection"><span class="brand-mark">O</span><span><strong>ORACLE SQL WORKSPACE</strong><small>CONNECT · WRITE · EXECUTE</small><small class="brand-database">ORACLE DATABASE</small></span></a>
+      <a class="ide-brand" href="/online-compiler" aria-label="Back to compiler selection"><span class="brand-mark">O</span><span><strong>ONLINE ORACLE COMPILER</strong><small>CONNECT · WRITE · EXECUTE</small><small class="brand-database">ORACLE DATABASE</small></span></a>
       <div class="ide-connection"><i id="connectionDot" class="connection-dot"></i><span id="connectionLabel">Not connected</span><span class="connection-service" id="connectionService">Oracle Database</span><button class="ide-connect-button" id="openConnection" type="button">Connect</button></div>
       <div class="ide-header-controls">
-        <details class="palette-picker" data-palette-picker><summary aria-label="Choose website accent color"><span class="palette-preview" aria-hidden="true"></span>Color</summary><div class="palette-options" role="radiogroup" aria-label="Website accent color"><button type="button" role="radio" aria-checked="false" data-accent="violet"><span class="palette-swatch"></span>Violet</button><button type="button" role="radio" aria-checked="false" data-accent="blue"><span class="palette-swatch"></span>Blue</button><button type="button" role="radio" aria-checked="false" data-accent="teal"><span class="palette-swatch"></span>Teal</button><button type="button" role="radio" aria-checked="false" data-accent="indigo"><span class="palette-swatch"></span>Indigo</button><button type="button" role="radio" aria-checked="false" data-accent="cyan"><span class="palette-swatch"></span>Cyan</button><button type="button" role="radio" aria-checked="false" data-accent="emerald"><span class="palette-swatch"></span>Emerald</button><button type="button" role="radio" data-accent="amber"><span class="palette-swatch"></span>Amber</button><button type="button" role="radio" data-accent="rose"><span class="palette-swatch"></span>Rose</button><button type="button" role="radio" data-accent="orange"><span class="palette-swatch"></span>Orange</button><button type="button" role="radio" data-accent="slate"><span class="palette-swatch"></span>Slate</button></div></details>
-        <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-pressed="true">☀ Light</button>
-        <button class="icon-button global-controls-help" type="button" data-global-shortcut-help aria-haspopup="dialog">Keyboard help <kbd>?</kbd></button>
-        <button class="icon-button fullscreen-toggle" id="fullscreenBtn" type="button" title="Toggle full screen">⛶ Full screen</button>
-        <a class="ide-back-link" href="/portal/">Back to portal</a>
+        <details class="compiler-header-menu compiler-help-menu">
+          <summary><span aria-hidden="true">?</span> Help <span class="compiler-header-chevron" aria-hidden="true">⌄</span></summary>
+          <div class="compiler-header-panel" data-compiler-help-items>
+            <p class="compiler-header-label">LEARN &amp; GET HELP</p>
+            <button class="icon-button global-controls-help" type="button" data-global-shortcut-help aria-haspopup="dialog">Keyboard shortcuts <kbd>?</kbd></button>
+          </div>
+        </details>
+        <details class="compiler-header-menu compiler-appearance-menu" data-palette-picker>
+          <summary><span aria-hidden="true">◐</span> Appearance <span class="compiler-header-chevron" aria-hidden="true">⌄</span></summary>
+          <div class="compiler-header-panel">
+            <p class="compiler-header-label">DISPLAY</p>
+            <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-pressed="true">☀ Light</button>
+            <p class="compiler-header-label">ACCENT COLOR</p>
+            <div class="compiler-header-palettes" role="radiogroup" aria-label="Website accent color"><button type="button" role="radio" aria-checked="false" data-accent="violet"><span class="palette-swatch"></span>Violet</button><button type="button" role="radio" aria-checked="false" data-accent="blue"><span class="palette-swatch"></span>Blue</button><button type="button" role="radio" aria-checked="false" data-accent="teal"><span class="palette-swatch"></span>Teal</button><button type="button" role="radio" aria-checked="false" data-accent="indigo"><span class="palette-swatch"></span>Indigo</button><button type="button" role="radio" aria-checked="false" data-accent="cyan"><span class="palette-swatch"></span>Cyan</button><button type="button" role="radio" aria-checked="false" data-accent="emerald"><span class="palette-swatch"></span>Emerald</button><button type="button" role="radio" data-accent="amber"><span class="palette-swatch"></span>Amber</button><button type="button" role="radio" data-accent="rose"><span class="palette-swatch"></span>Rose</button><button type="button" role="radio" data-accent="orange"><span class="palette-swatch"></span>Orange</button><button type="button" role="radio" data-accent="slate"><span class="palette-swatch"></span>Slate</button></div>
+          </div>
+        </details>
+        <button class="icon-button fullscreen-toggle compiler-header-fullscreen" id="fullscreenBtn" type="button" aria-label="Toggle full screen" data-theme-tooltip="Toggle full screen">⛶</button>
+        <a class="ide-back-link" href="/portal/">← Back to portal</a>
         <div class="profile-menu"><button class="avatar-button" type="button" data-global-profile-menu aria-label="Account options" aria-haspopup="menu" aria-expanded="false" aria-controls="globalProfileMenu"><img class="avatar-image" data-global-avatar-image alt="" hidden><span data-global-avatar-initial>?</span></button><div class="profile-menu-list" id="globalProfileMenu" role="menu" hidden><a role="menuitem" href="/portal/profile/">View Profile</a><button type="button" role="menuitem" data-global-avatar-upload-trigger>Profile Photo</button><input class="avatar-upload-input" data-global-avatar-upload type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a profile photo" hidden><button type="button" role="menuitem" data-global-open-password>Reset Password</button><button type="button" role="menuitem" id="logoutBtn">Sign out</button></div></div>
       </div>
     </header>
@@ -617,7 +605,7 @@
 
       <main class="ide-main" id="ideMain">
         <div class="ide-content" id="ideContent">
-          <aside class="database-navigator" id="databaseNavigator" aria-label="Database Navigator"><div class="navigator-heading"><span><b class="database-icon">◉</b> Database Navigator</span><button type="button" id="collapseNavigator" title="Collapse navigator" aria-label="Collapse database navigator">«</button></div><label class="navigator-schema-label" for="navSchema">SCHEMA</label><select id="navSchema" class="navigator-select" aria-label="Select database schema"><option value="">Connect to database</option></select><label class="navigator-schema-label" for="objectTypeFilter">OBJECT TYPE</label><select id="objectTypeFilter" class="navigator-select navigator-object-type" aria-label="Select database object type"><option value="TABLE" selected>Tables</option><option value="VIEW">Views</option><option value="MATERIALIZED VIEW">Materialized views</option><option value="INDEX">Indexes</option><option value="SEQUENCE">Sequences</option><option value="PROCEDURE">Procedures</option><option value="FUNCTION">Functions</option><option value="PACKAGE">Packages</option><option value="TRIGGER">Triggers</option><option value="TYPE">Types</option><option value="SYNONYM">Synonyms</option><option value="CONSTRAINT">Constraints</option><option value="">All object types</option></select><label class="navigator-schema-label" for="objectSearch">SEARCH OBJECTS</label><label class="navigator-search"><span aria-hidden="true">⌕</span><input id="objectSearch" type="search" data-search-suggestions placeholder="Search by name…" autocomplete="off" aria-label="Search database objects"></label><div class="object-tree" id="databaseObjectTree"><div class="navigator-empty">Connect to Oracle to browse database objects.</div></div><label class="navigator-refresh-option"><input id="waitNavigatorRefresh" type="checkbox"><span>Wait for navigator refresh</span></label><div class="navigator-footer"><span><i class="status-led" id="navigatorStatusLed"></i><span id="navigatorStatus">Navigator offline</span></span><button type="button" id="refreshObjects" title="Refresh database objects" aria-label="Refresh database objects">↻</button></div></aside>
+          <aside class="database-navigator" id="databaseNavigator" aria-label="Database Navigator"><div class="navigator-heading"><span><b class="database-icon">◉</b> Database Navigator</span><button type="button" id="collapseNavigator" title="Collapse navigator" aria-label="Collapse database navigator">«</button></div><label class="navigator-schema-label" for="navSchema">SCHEMA</label><select id="navSchema" class="navigator-select" aria-label="Select database schema"><option value="">Connect to database</option></select><label class="navigator-schema-label" for="objectTypeFilter">OBJECT TYPE</label><select id="objectTypeFilter" class="navigator-select navigator-object-type" aria-label="Select database object type"><option value="TABLE" selected>Tables</option><option value="VIEW">Views</option><option value="MATERIALIZED VIEW">Materialized views</option><option value="INDEX">Indexes</option><option value="SEQUENCE">Sequences</option><option value="PROCEDURE">Procedures</option><option value="FUNCTION">Functions</option><option value="PACKAGE">Packages</option><option value="TRIGGER">Triggers</option><option value="TYPE">Types</option><option value="SYNONYM">Synonyms</option><option value="CONSTRAINT">Constraints</option><option value="">All object types</option></select><label class="navigator-schema-label" for="objectSearch">SEARCH OBJECTS</label><label class="navigator-search"><span aria-hidden="true">⌕</span><input id="objectSearch" type="search" data-search-suggestions placeholder="Search by name…" autocomplete="off" aria-label="Search database objects"></label><div class="object-tree" id="databaseObjectTree"><div class="navigator-empty">Connect to Oracle to browse database objects.</div></div><div class="navigator-footer"><span><span id="navigatorStatus">Navigator offline</span></span><button type="button" id="refreshObjects" title="Refresh database objects" aria-label="Refresh database objects">↻</button></div></aside>
           <div class="ide-panels">
         <section class="ide-view sqlplus-view active" data-panel="sqlplus" aria-label="SQLCL terminal">
           <div class="terminal-frame">
@@ -625,10 +613,10 @@
               <span class="terminal-lights"><i></i><i></i><i></i></span>
               <div class="terminal-header-info">
                 <strong class="terminal-main-title">SQLCL Terminal</strong>
-                <small id="terminalService" class="terminal-oracle-badge">Oracle 19c Enterprise</small>
+                <small id="terminalService" class="terminal-oracle-badge">Oracle Database · checking version</small>
               </div>
-              <span class="syntax-color-legend" aria-label="SQL syntax colors: blue keywords, green text values, orange numbers, default identifiers">Syntax: <b class="sql-keyword">keywords</b> · <b class="sql-string">text</b> · <b class="sql-number">numbers</b></span>
-              <span class="today-statement-counts" id="todayStatementCounts" hidden aria-live="polite">Today: <b class="today-success">✓ <span id="todaySuccessCount">0</span></b> <b class="today-failed">× <span id="todayFailedCount">0</span></b></span>
+              <span class="syntax-color-legend" aria-label="SQL syntax colors: blue keywords, green text values, orange numbers, identifiers in the default code text color">Syntax: <b class="sql-keyword">keywords</b> · <b class="sql-string">text</b> · <b class="sql-number">numbers</b> · <b class="sql-identifier">identifiers</b></span>
+              <span class="today-statement-counts" id="todayStatementCounts" hidden aria-live="polite"><span class="today-count-label">Today</span><b class="today-success" aria-label="Successful statements today"><span aria-hidden="true">✓</span> <span id="todaySuccessCount">0</span></b><b class="today-failed" aria-label="Failed statements today"><span aria-hidden="true">×</span> <span id="todayFailedCount">0</span></b></span>
             </div>
             <div class="sqlplus-toolbar" role="toolbar" aria-label="SQLCL editor tools">
               <div class="sqlplus-toolbar-group sqlplus-editor-preferences">
@@ -647,7 +635,7 @@
             <div id="terminalOutput" class="terminal-output" role="log" aria-live="polite"></div>
             <div class="terminal-prompt"><label for="terminalInput">SQL&gt;</label><div class="terminal-input-wrap"><pre id="terminalInputHighlight" aria-hidden="true"></pre><textarea id="terminalInput" rows="1" spellcheck="false" placeholder="Press Enter to run SQLCL command / complete SQL statement · Tab to move focus" aria-label="SQLCL command"></textarea></div><button class="run-button terminal-run-btn" id="terminalRun" type="button" aria-label="Run command"><span class="run-btn-icon">▶</span> <span class="run-btn-text">Execute</span> <kbd class="run-btn-kbd">↵</kbd></button><div class="sqlplus-starter-menu" id="sqlplusStarterMenu" hidden><strong>SQL starters</strong><button type="button" data-sqlplus-starter="CREATE TABLE ">CREATE TABLE</button><button type="button" data-sqlplus-starter="DESCRIBE ">DESCRIBE</button><button type="button" data-sqlplus-starter="INSERT INTO ">INSERT INTO</button><button type="button" data-sqlplus-starter="SELECT * FROM ">SELECT * FROM</button><button type="button" data-sqlplus-starter="UPDATE ">UPDATE</button><button type="button" data-sqlplus-starter="DELETE FROM ">DELETE FROM</button><button type="button" data-sqlplus-starter="COMMIT;">COMMIT</button><button type="button" data-sqlplus-starter="ROLLBACK;">ROLLBACK</button></div></div>
             <input id="sqlplusFileInput" type="file" accept=".sql,.txt,text/plain" hidden>
-            {% if is_student %}<div data-remote-sync-indicator hidden role="status" class="share-status" style="padding:6px 16px;color:var(--muted);font-size:11px"></div>{% endif %}<div class="terminal-foot"><span>Enter: new line · Complete statement: execute · Alt+Up/Down: previous/next statement</span><span class="compiler-monitor-notice">Pastes and compiler tab/window focus changes are logged for teacher activity reports.</span><span class="navigator-connection" id="terminalConnectionStatus" style="min-height:20px;margin:0 0 2px;padding:0 2px;border:0;border-radius:0;background:transparent;font-size:10px;gap:6px"><i class="status-led" id="terminalLed"></i><span id="terminalStatus">Awaiting connection</span></span></div>
+            {% if is_student %}<div data-remote-sync-indicator hidden role="status" class="share-status" style="padding:6px 16px;color:var(--muted);font-size:11px"></div>{% endif %}<p id="terminalPasteNotice" class="terminal-paste-notice" role="status" aria-live="polite" hidden></p><div class="terminal-foot"><span>Enter: new line · Complete statement: execute · Alt+Up/Down: previous/next statement</span><span class="compiler-monitor-notice">Pastes and compiler tab/window focus changes are logged for teacher activity reports.</span><span class="navigator-connection" id="terminalConnectionStatus" style="min-height:20px;margin:0 0 2px;padding:0 2px;border:0;border-radius:0;background:transparent;font-size:10px;gap:6px"><i class="status-led" id="terminalLed"></i><span id="terminalStatus">Awaiting connection</span></span></div>
             <script>document.getElementById('databaseNavigator')?.prepend(document.getElementById('terminalConnectionStatus'));</script>
           </div>
         </section>
@@ -674,12 +662,12 @@
             </div>
             <div class="code-editor"><pre id="lineNumbers" aria-hidden="true">1</pre><pre class="code-highlight" id="syntaxHighlight" aria-hidden="true"></pre><textarea id="sqlEditor" spellcheck="false" aria-label="SQL source editor" placeholder="Ctrl+Enter run statement · Ctrl+Shift+Enter run script"></textarea><div class="plsql-starter-menu" id="plsqlStarterMenu" hidden><strong>SQL starters</strong><button type="button" data-plsql-starter="CREATE TABLE ">CREATE TABLE</button><button type="button" data-plsql-starter="DESCRIBE ">DESCRIBE</button><button type="button" data-plsql-starter="INSERT INTO ">INSERT INTO</button><button type="button" data-plsql-starter="SELECT * FROM ">SELECT * FROM</button><button type="button" data-plsql-starter="UPDATE ">UPDATE</button><button type="button" data-plsql-starter="DELETE FROM ">DELETE FROM</button><button type="button" data-plsql-starter="COMMIT;">COMMIT</button><button type="button" data-plsql-starter="ROLLBACK;">ROLLBACK</button></div></div>
             {% if is_student %}<div data-remote-sync-indicator hidden role="status" class="share-status" style="padding:6px 16px;color:var(--muted);font-size:11px"></div>{% endif %}<div class="editor-status"><div class="editor-run-actions" role="group" aria-label="Run SQL"><button class="run-button worksheet-run-primary" type="button" id="runStatement"><span class="run-icon">▶</span> Run statement <kbd class="run-shortcut">Ctrl+↵</kbd></button><button class="run-button secondary-run worksheet-run-secondary" type="button" id="runScript"><span class="run-icon">▶</span> Run script <kbd class="run-shortcut">Ctrl+⇧+↵</kbd></button><button class="run-button secondary-run explain-plan-button" type="button" id="explainPlan" data-theme-tooltip="Show an estimated Oracle plan and query diagnostics" aria-label="Explain plan and query diagnostics"><span>⌕</span> Explain plan</button></div><div class="editor-file-actions" role="toolbar" aria-label="SQL file actions"><button class="tool-button" type="button" id="saveSqlFile" title="Save SQL file">Save</button><input id="sqlFileInput" type="file" accept=".sql,.txt,text/plain" hidden></div><span class="editor-cursor-position" id="editorCursorPosition" aria-live="polite">Ln 1, Col 1</span><span class="editor-line-count" id="editorLineCount">1 line</span></div>
-          </section><div class="editor-resizer" id="editorResizer" role="separator" aria-label="Resize SQL editor and results" aria-orientation="horizontal" aria-valuemin="20" aria-valuemax="80" aria-valuenow="56" tabindex="0"></div><section class="result-card"><div class="result-tabs" role="tablist" aria-label="Query results"><button type="button" role="tab" aria-selected="true" class="active" data-result="data">▦ Data</button><button type="button" role="tab" aria-selected="false" data-result="output">▤ Output</button><button type="button" role="tab" aria-selected="false" data-result="plan">⌕ Explain Plan</button><button type="button" role="tab" aria-selected="false" data-result="history">◷ SQL History</button><span class="result-runtime" id="resultRuntime">Ready</span><div class="result-tab-actions" role="group" aria-label="Selected results tab actions"><button class="result-tab-action" type="button" data-result-action="copy">▣ Copy</button><button class="result-tab-action" type="button" data-result-action="download">⇩ Download</button><button class="result-tab-action" type="button" data-result-action="share">↗ Share</button></div></div><div class="result-body" id="resultBody" role="tabpanel"><div class="result-empty"><span>⌁</span><strong>Ready to execute</strong><small>Query results will appear here.</small></div></section></div>
+          </section><div class="editor-resizer" id="editorResizer" role="separator" aria-label="Resize SQL editor and results" aria-orientation="horizontal" aria-valuemin="20" aria-valuemax="80" aria-valuenow="56" tabindex="0"></div><section class="result-card"><div class="result-tabs" role="tablist" aria-label="Query results"><button type="button" role="tab" aria-selected="true" class="active" data-result="data">▦ Data</button><button type="button" role="tab" aria-selected="false" data-result="output">▤ Output</button><button type="button" role="tab" aria-selected="false" data-result="plan">⌕ Explain Plan</button><button type="button" role="tab" aria-selected="false" data-result="history">◷ SQL History</button><span class="result-runtime" id="resultRuntime">Ready</span><div class="result-tab-actions" role="group" aria-label="Selected results tab actions"><button class="result-tab-action" id="exportResultCsv" type="button" hidden>⇩ Export CSV</button><button class="result-tab-action" type="button" data-result-action="copy">▣ Copy</button><button class="result-tab-action" type="button" data-result-action="download">⇩ Download</button><button class="result-tab-action" type="button" data-result-action="share">↗ Share</button></div></div><div class="result-body" id="resultBody" role="tabpanel"><div class="result-empty"><span>⌁</span><strong>Ready to execute</strong><small>Query results will appear here.</small></div></section></div>
         </section>
 
         <section class="ide-view history-view" data-panel="history" aria-label="SQL history"><div class="history-heading"><div><h1>SQL History</h1></div><div class="history-heading-actions">{% if is_teacher %}<div class="history-scope-views"><select id="historyClearScope" aria-label="Clear history for"><option value="student">Selected student</option><option value="class">Selected class</option><option value="all">All students in my scope</option></select><div class="history-view-buttons" role="group" aria-label="Student history and editors"><button class="tool-button teacher-history-tab active" data-teacher-history-view="history" type="button">SQL History</button><button class="tool-button teacher-history-tab" data-teacher-history-view="plsql" type="button">SQL WorkSheet Editor</button><button class="tool-button teacher-history-tab" data-teacher-history-view="sqlplus" type="button">SQLCL Editor</button></div></div><select id="historyClearClass" aria-label="Class to clear" hidden><option value="">Choose a class</option></select><button class="tool-button" type="button" id="clearHistory">Clear history</button>{% endif %}<div class="history-export-actions" role="group" aria-label="SQL History actions"><button class="history-export-button" type="button" data-history-action="copy">▣ Copy</button><button class="history-export-button" type="button" data-history-action="download">⇩ Download</button><button class="history-export-button" type="button" data-history-action="share">↗ Share</button></div></div></div><div class="history-filters" role="search">{% if is_teacher %}<label>Student status<select id="historyStudentStatus"><option value="all">All students</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><label>Student<select id="historyStudentFilter" data-searchable="true" data-search-placeholder="Search by name or ID…" data-search-label="Search students or teacher self history"><option value="self" selected>Teacher · Self history</option><option value="">All assigned students</option></select></label>{% endif %}<label>Source<select id="historySourceFilter"><option value="all">All</option><option value="PL/SQL">SQL WorkSheet</option><option value="SQL*Plus">SQLCL</option></select></label><label>Status<select id="historyStatusFilter"><option value="all">All</option><option value="success">Success</option><option value="error">Failed</option></select></label><label>Date from<input id="historyDateFrom" type="date"></label><label>Date to<input id="historyDateTo" type="date"></label><label class="history-search">Search queries<input id="historySearch" type="search" placeholder="Search SQL statements…"></label></div><div class="history-table-wrap"><table class="history-table"><thead><tr><th data-history-sort="executedAt" aria-sort="descending" tabindex="0" title="Sort by time">Time</th><th data-history-sort="studentName" aria-sort="none" tabindex="0" title="Sort by student">Student</th><th data-history-sort="source" aria-sort="none" tabindex="0" title="Sort by source">Source</th><th data-history-sort="sql" aria-sort="none" tabindex="0" title="Sort by query">Query Preview</th><th data-history-sort="status" aria-sort="none" tabindex="0" title="Sort by result">Result</th>{% if not is_student %}<th>Access</th>{% endif %}<th data-history-sort="durationMs" aria-sort="none" tabindex="0" title="Sort by duration">Duration</th><th data-history-sort="rows" aria-sort="none" tabindex="0" title="Sort by row count">Rows</th>{% if not is_student %}<th>Typed · pasted · edited after paste</th>{% endif %}<th>Actions</th></tr></thead><tbody id="historyTableBody"></tbody></table></div><div class="history-pagination"><span id="historySummary">Showing 0 executions</span><div><button class="tool-button" type="button" id="historyPrev" aria-label="Previous history page">‹</button><span id="historyPageLabel">1</span><button class="tool-button" type="button" id="historyNext" aria-label="Next history page">›</button></div></div>{% if is_teacher %}<section id="teacherEditorPanel" class="teacher-editor-panel" hidden><div class="teacher-editor-heading"><div><h2 id="teacherEditorTitle">Student editor</h2><p id="teacherEditorAccess">Choose one assigned student and an editor view.</p></div><span id="teacherEditorRevision"></span></div><textarea id="teacherStudentEditor" spellcheck="false" aria-label="Student editor content" readonly></textarea><div class="teacher-editor-actions"><span id="teacherEditorStatus">Student permission is required to view editor content.</span><button class="run-button" id="saveTeacherEditor" type="button" disabled>Save to student editor</button></div></section>{% endif %}</section>
 
-        <section class="ide-view settings-view" data-panel="settings" aria-label="Compiler settings" hidden><div class="panel-heading"><div><span class="panel-eyebrow">PERSONALIZE</span><h1>Settings</h1><p>Choose how your Oracle SQL workspace opens and behaves.</p></div></div>{% if can_manage_compiler_tabs %}<div class="settings-cards"><article class="settings-card compiler-tab-appearance-card"><div><strong>Compiler tabs appearance</strong><small>Set names, visibility, and order for individual students or everyone.</small></div><label>Apply to <select id="compilerTabTargetScope"><option value="all">All students in my scope</option><option value="students">Selected students</option></select></label><label id="compilerTabStudentsWrap" hidden>Students <select id="compilerTabStudents" multiple size="5" aria-label="Choose one or more students"></select><small>Use Ctrl or Shift to select multiple students.</small></label><label>SQLCL tab name <input id="tabLabelSqlplus" type="text" maxlength="30" value="SQLCL"></label><label class="compiler-tab-visible"><input id="tabVisibleSqlplus" type="checkbox" checked> Show tab</label><label>Position <select id="tabOrderSqlplus"><option value="1">First</option><option value="2">Second</option></select></label><label>SQL WorkSheet tab name <input id="tabLabelCompiler" type="text" maxlength="30" value="SQL WorkSheet"></label><label class="compiler-tab-visible"><input id="tabVisibleCompiler" type="checkbox"> Show tab</label><label>Position <select id="tabOrderCompiler"><option value="1">First</option><option value="2">Second</option></select></label><button type="button" class="tool-button" id="saveCompilerTabAppearance">Save tab appearance</button><span id="compilerTabAppearanceStatus" role="status"></span></article></div>{% endif %}{% if is_teacher %}<div class="settings-cards"><article class="settings-card independent-compiler-session-card"><div><strong>Keep compiler active after login expires</strong><small>Allow assigned students to continue running SQL after their portal login expires. When turned off, students must sign in again to use the compiler.</small></div><label class="switch"><input id="independentCompilerSessions" type="checkbox" aria-describedby="independentCompilerSessionsStatus"><span></span></label><span id="independentCompilerSessionsStatus" role="status" aria-live="polite"></span></article></div>{% endif %}<div class="settings-cards"><article class="settings-card"><div><strong>SQLCL buffer size</strong><small>Number of statement/output entries retained in this browser tab (100–50,000). SQL history is stored separately.</small></div><label>Entries <input id="terminalBufferEntries" type="number" min="100" max="50000" step="100" value="5000"></label><button type="button" class="tool-button" id="useDefaultTerminalBuffer">Use default</button><span id="terminalBufferStatus" role="status"></span></article><article class="settings-card" id="terminalBufferDefaultCard" hidden><div><strong>Default SQLCL buffer size</strong><small>Shared default for users without a personal override. Admins and teachers can change it.</small></div><input id="defaultTerminalBufferEntries" aria-label="Default buffer entries" type="number" min="100" max="50000" step="100" value="5000"><button type="button" class="tool-button" id="saveDefaultTerminalBuffer">Save default</button><span id="terminalBufferDefaultStatus" role="status"></span></article></div><div class="settings-cards"><article class="settings-card"><div><strong>SQL WorkSheet font</strong><small>Choose the editor font family. Unavailable fonts use a monospace fallback.</small></div><select id="plsqlFontFamily" aria-label="SQL WorkSheet font family"><option value="">Default monospace</option><option value="Consolas">Consolas</option><option value="Cascadia Code">Cascadia Code</option><option value="Courier New">Courier New</option><option value="Lucida Console">Lucida Console</option><option value="DM Mono">DM Mono</option></select></article><article class="settings-card"><div><strong>SQLCL font</strong><small>Choose the editor font family. Unavailable fonts use a monospace fallback.</small></div><select id="sqlplusFontFamily" aria-label="SQLCL font family"><option value="">Default monospace</option><option value="Consolas">Consolas</option><option value="Cascadia Code">Cascadia Code</option><option value="Courier New">Courier New</option><option value="Lucida Console">Lucida Console</option><option value="DM Mono">DM Mono</option></select></article></div><div class="settings-cards"><article class="settings-card"><div><strong>Statement output style</strong><small>Applies to SQLCL and SQL WorkSheet results. Exact SQLCL formatting can be refined from your examples.</small></div><select id="outputStyle" aria-label="Statement output style"><option value="website">Website output</option><option value="sqlplus">SQLCL-style text</option></select></article><article class="settings-card"><div><strong>Editor / results split</strong><small>Percentage of the inner workspace, in normal and fullscreen modes.</small></div><label><input id="editorPanePercent" type="range" min="20" max="80" value="56" aria-label="Editor percentage"><output id="editorPanePercentValue">Editor 56% / Results 44%</output></label></article></div><div class="settings-cards"><article class="settings-card"><div><strong>Navigation placement</strong><small>Show module tabs as icons in the left sidebar.</small></div><label class="switch"><input id="iconNavigation" type="checkbox"><span></span></label></article><article class="settings-card"><div><strong>Start in full screen</strong><small>Open the workspace focused on the active SQL tool.</small></div><label class="switch"><input id="defaultFullscreen" type="checkbox"><span></span></label></article><article class="settings-card"><div><strong>Terminal font size</strong><small>Adjust text size in SQLCL and the editor.</small></div><div class="font-controls"><button type="button" id="fontDown" aria-label="Decrease font size">A−</button><output id="fontValue">14</output><button type="button" id="fontUp" aria-label="Increase font size">A+</button></div></article></div>{% if is_student %}<div class="settings-cards"><article class="settings-card student-editor-sharing"><div><strong>Teacher editor access</strong><small>Choose whether your assigned teacher may edit your SQL WorkSheet and SQLCL editors. Teachers can always view your current code. “View only” blocks teacher editing. This session expires after two minutes without activity.</small></div><select id="teacherEditorAccess" aria-label="Teacher editor access"><option value="private">View only</option><option value="session">This session</option><option value="always">Always allow</option></select><span id="teacherEditorShareStatus" class="share-status">View only · teacher cannot edit</span></article></div>{% endif %}</section>
+        <section class="ide-view settings-view" data-panel="settings" aria-label="Compiler settings" hidden><div class="panel-heading"><div><span class="panel-eyebrow">PERSONALIZE</span><h1>Settings</h1><p>Choose how your Online Compiler opens and behaves.</p></div></div>{% if can_manage_compiler_tabs %}<div class="settings-cards"><article class="settings-card compiler-tab-appearance-card"><div><strong>Compiler tabs appearance</strong><small>Set names, visibility, and order for individual students or everyone.</small></div><label>Apply to <select id="compilerTabTargetScope"><option value="all">All students in my scope</option><option value="students">Selected students</option></select></label><label id="compilerTabStudentsWrap" hidden>Students <select id="compilerTabStudents" multiple size="5" aria-label="Choose one or more students"></select><small>Use Ctrl or Shift to select multiple students.</small></label><label>SQLCL tab name <input id="tabLabelSqlplus" type="text" maxlength="30" value="SQLCL"></label><label class="compiler-tab-visible"><input id="tabVisibleSqlplus" type="checkbox" checked> Show tab</label><label>Position <select id="tabOrderSqlplus"><option value="1">First</option><option value="2">Second</option></select></label><label>SQL WorkSheet tab name <input id="tabLabelCompiler" type="text" maxlength="30" value="SQL WorkSheet"></label><label class="compiler-tab-visible"><input id="tabVisibleCompiler" type="checkbox"> Show tab</label><label>Position <select id="tabOrderCompiler"><option value="1">First</option><option value="2">Second</option></select></label><button type="button" class="tool-button" id="saveCompilerTabAppearance">Save tab appearance</button><span id="compilerTabAppearanceStatus" role="status"></span></article></div>{% endif %}{% if is_teacher %}<div class="settings-cards"><article class="settings-card independent-compiler-session-card"><div><strong>Keep compiler active after login expires</strong><small>Allow assigned students to continue running SQL after their portal login expires. When turned off, students must sign in again to use the compiler.</small></div><label class="switch"><input id="independentCompilerSessions" type="checkbox" aria-describedby="independentCompilerSessionsStatus"><span></span></label><span id="independentCompilerSessionsStatus" role="status" aria-live="polite"></span></article></div>{% endif %}<div class="settings-cards"><article class="settings-card"><div><strong>SQLCL buffer size</strong><small>Number of statement/output entries retained in this browser tab (100–50,000). SQL history is stored separately.</small></div><label>Entries <input id="terminalBufferEntries" type="number" min="100" max="50000" step="100" value="5000"></label><button type="button" class="tool-button" id="useDefaultTerminalBuffer">Use default</button><span id="terminalBufferStatus" role="status"></span></article><article class="settings-card" id="terminalBufferDefaultCard" hidden><div><strong>Default SQLCL buffer size</strong><small>Shared default for users without a personal override. Admins and teachers can change it.</small></div><input id="defaultTerminalBufferEntries" aria-label="Default buffer entries" type="number" min="100" max="50000" step="100" value="5000"><button type="button" class="tool-button" id="saveDefaultTerminalBuffer">Save default</button><span id="terminalBufferDefaultStatus" role="status"></span></article></div><div class="settings-cards"><article class="settings-card"><div><strong>SQL WorkSheet font</strong><small>Choose the editor font family. Unavailable fonts use a monospace fallback.</small></div><select id="plsqlFontFamily" aria-label="SQL WorkSheet font family"><option value="">Default monospace</option><option value="Consolas">Consolas</option><option value="Cascadia Code">Cascadia Code</option><option value="Courier New">Courier New</option><option value="Lucida Console">Lucida Console</option><option value="DM Mono">DM Mono</option></select></article><article class="settings-card"><div><strong>SQLCL font</strong><small>Choose the editor font family. Unavailable fonts use a monospace fallback.</small></div><select id="sqlplusFontFamily" aria-label="SQLCL font family"><option value="">Default monospace</option><option value="Consolas">Consolas</option><option value="Cascadia Code">Cascadia Code</option><option value="Courier New">Courier New</option><option value="Lucida Console">Lucida Console</option><option value="DM Mono">DM Mono</option></select></article></div><div class="settings-cards"><article class="settings-card"><div><strong>Statement output style</strong><small>Applies to SQLCL and SQL WorkSheet results. Exact SQLCL formatting can be refined from your examples.</small></div><select id="outputStyle" aria-label="Statement output style"><option value="website">Website output</option><option value="sqlplus">SQLCL-style text</option></select></article><article class="settings-card"><div><strong>Editor / results split</strong><small>Percentage of the inner workspace, in normal and fullscreen modes.</small></div><label><input id="editorPanePercent" type="range" min="20" max="80" value="56" aria-label="Editor percentage"><output id="editorPanePercentValue">Editor 56% / Results 44%</output></label></article></div><div class="settings-cards"><article class="settings-card"><div><strong>Navigation placement</strong><small>Show module tabs as icons in the left sidebar.</small></div><label class="switch"><input id="iconNavigation" type="checkbox"><span></span></label></article><article class="settings-card"><div><strong>Start in full screen</strong><small>Open the workspace focused on the active SQL tool.</small></div><label class="switch"><input id="defaultFullscreen" type="checkbox"><span></span></label></article><article class="settings-card"><div><strong>Terminal font size</strong><small>Adjust text size in SQLCL and the editor.</small></div><div class="font-controls"><button type="button" id="fontDown" aria-label="Decrease font size">A−</button><output id="fontValue">14</output><button type="button" id="fontUp" aria-label="Increase font size">A+</button></div></article></div>{% if is_student %}<div class="settings-cards"><article class="settings-card student-editor-sharing"><div><strong>Teacher editor access</strong><small>Choose whether your assigned teacher may edit your SQL WorkSheet and SQLCL editors. Teachers can always view your current code. “View only” blocks teacher editing. This session expires after two minutes without activity.</small></div><select id="teacherEditorAccess" aria-label="Teacher editor access"><option value="private">View only</option><option value="session">This session</option><option value="always">Always allow</option></select><span id="teacherEditorShareStatus" class="share-status">View only · teacher cannot edit</span></article></div>{% endif %}</section>
         {% if is_student %}<section class="ide-view shared-code-view" data-panel="sharedCode" aria-label="Code shared by teachers" hidden><div class="panel-heading"><div><span class="panel-eyebrow">SHARED CODE</span><h1>Code shared by teachers</h1><p>View and copy code your teachers have shared with you.</p></div><span id="studentSharedCodeStatus" class="share-status">Loading shared code…</span></div><div id="studentSharedCodeList" class="student-shared-code-list" aria-live="polite"></div></section>{% endif %}
           </div>
         </div>
@@ -688,7 +676,7 @@
   </div>
 
   <dialog class="ide-dialog" id="connectDialog"><form id="connectForm"><button type="button" class="dialog-close" data-close-dialog aria-label="Close">×</button><span class="panel-eyebrow">SECURE CONNECTION</span><h2>Connect to Oracle</h2><p>Your credentials are used to establish this session.</p><details class="setup-freesql-help" id="freeSqlConnectionHelp"><summary>Need an Oracle username and password? Get FreeSQL connection details</summary><ol><li><a href="https://freesql.com/" target="_blank" rel="noopener noreferrer">Open Oracle FreeSQL</a> and sign in or create your own Oracle account.</li><li>Open your schema’s <strong>Schema Connection Details</strong> panel (look for “Connect with…”). Copy the schema username and generate or reset a database password there if needed.</li><li>Return here and enter that schema username and database password. Your Oracle website sign-in password is separate.</li><li>Use the host, port and service shown by FreeSQL. For a TLS connection, enter <code>tcps://HOST:PORT/SERVICE</code> in Connect string. Replace the prefilled value if your schema shows different details.</li><li>Select <strong>Connect to database</strong> and wait for the connected status.</li></ol><p><a href="https://forums.oracle.com/ords/r/apexds/community/q?question=new-feature-released-sql-net-0590" target="_blank" rel="noopener noreferrer">Oracle’s FreeSQL connection instructions</a></p></details>
-<div class="connect-presets" role="group" aria-label="Connection Presets">
+<div class="connect-presets" role="group" aria-label="Connection Presets" tabindex="0">
   <span class="preset-label">Quick Presets:</span>
   <button type="button" class="preset-btn" data-preset-connect="tcps://db.freesql.com:2484/26ai_un3c1">☁️ FreeSQL Cloud</button>
   <button type="button" class="preset-btn" data-preset-connect="localhost:1521/XEPDB1">💻 Local Oracle XE</button>

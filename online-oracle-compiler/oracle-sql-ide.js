@@ -546,6 +546,52 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       const message=document.createElement('pre');message.className='result-output error';message.textContent=error.message||'Could not load object details.';body.append(message);
     }
   }
+  const navigatorColumnState = new Map();
+  function saveNavigatorColumns() {
+    if(!navigatorCacheId)return;
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(objectCacheKey)||'null');
+      if(saved?.id!==navigatorCacheId)return;
+      saved.columnStates=[...navigatorColumnState].filter(([,state])=>Array.isArray(state.columns))
+        .map(([key,state])=>[key,{columns:state.columns,expanded:state.expanded}]);
+      sessionStorage.setItem(objectCacheKey,JSON.stringify(saved));
+    }catch{/* Column caching must not block the navigator. */}
+  }
+
+  function loadNavigatorColumns(owner, name, list, state) {
+    const paint = () => {
+      if (!list.isConnected) return;
+      list.replaceChildren();
+      if (!state.columns) {
+        const message=document.createElement('li');message.className='object-columns-status';
+        message.textContent=state.error || 'Loading columns…';list.append(message);return;
+      }
+      if (!state.columns.length) {
+        const message=document.createElement('li');message.className='object-columns-status';message.textContent='No columns found.';list.append(message);return;
+      }
+      for (const column of state.columns) {
+        const item=document.createElement('li');item.className='object-column-item';
+        const icon=document.createElement('span');icon.className='object-column-icon';icon.textContent='▥';icon.setAttribute('aria-hidden','true');
+        const label=document.createElement('span');label.textContent=String(column.COLUMN_NAME ?? column.column_name ?? column.name ?? '');
+        item.append(icon,label);list.append(item);
+      }
+    };
+    if (!state.columns && !state.pending) {
+      state.error='';
+      state.pending=(async()=>{
+        try {
+          const response=await fetch(`/api/objects/${encodeURIComponent(owner)}/${encodeURIComponent(name)}?view=structure`,{credentials:'same-origin'});
+          const data=await response.json();
+          if(!response.ok)throw Error(data.error || 'Could not load columns. Collapse and expand to retry.');
+          state.columns=Array.isArray(data.columns)?data.columns:[];
+          saveNavigatorColumns();
+        } catch(error) {state.error=error.message || 'Could not load columns. Collapse and expand to retry.';}
+        finally {state.pending=null;}
+      })();
+    }
+    paint();
+    if(state.pending)state.pending.then(paint);
+  }
   function renderDatabaseObjects() {
     tree.replaceChildren();
     if (!objectRows.length) {
@@ -603,17 +649,40 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
         const owner = String(objectField(item, 'OWNER', 'owner')).toUpperCase();
         const name = String(objectField(item, 'OBJECT_NAME', 'object_name')).toUpperCase();
         const status = String(objectField(item, 'STATUS', 'status') || '');
+        const expandable=['TABLE','VIEW','MATERIALIZED VIEW'].includes(type);
+        const columnKey=JSON.stringify([owner,name,type]);
+        const columnState=navigatorColumnState.get(columnKey) || {expanded:false};
+        if(expandable)navigatorColumnState.set(columnKey,columnState);
+        const columns=document.createElement('ul');columns.className='object-column-list';columns.hidden=!columnState.expanded;
+        columns.setAttribute('aria-label',`Columns of ${name}`);
+
         const row = document.createElement('div');
         row.className = 'object-tree-row';
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'object-tree-item';
-        button.title = `${owner}.${name}${status ? ` · ${status}` : ''}`;
+        button.setAttribute('aria-label',`${owner}.${name}${status ? ` · ${status}` : ''}`);
         button.innerHTML = `<span class="object-symbol">${icon}</span><span></span>`;
         button.querySelector('span:nth-child(2)').textContent = name;
+        let disclosure;
+        if(expandable){
+          disclosure=document.createElement('span');disclosure.className='object-column-chevron';disclosure.setAttribute('aria-hidden','true');
+          disclosure.textContent=columnState.expanded?'⌄':'›';button.prepend(disclosure);
+          button.setAttribute('aria-expanded',String(columnState.expanded));
+        }
+
         button.addEventListener('click', () => {
           $$('.object-tree-item', tree).forEach((node) => node.classList.remove('selected'));
           button.classList.add('selected');
+          if(expandable){
+            columnState.expanded=!columnState.expanded;
+            button.setAttribute('aria-expanded',String(columnState.expanded));
+            disclosure.textContent=columnState.expanded?'⌄':'›';columns.hidden=!columnState.expanded;
+            saveNavigatorColumns();
+            if(columnState.expanded)loadNavigatorColumns(owner,name,columns,columnState);
+            return;
+          }
+
           const isTable = ['TABLE', 'VIEW', 'MATERIALIZED VIEW'].includes(type);
           editor.value = isTable ? `SELECT * FROM "${owner}"."${name}";` : `-- ${label.replace(/s$/, '')} ${owner}.${name}\n`;
           updateLineNumbers();
@@ -662,7 +731,13 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
         });
         menu.addEventListener('click', (event) => event.stopPropagation());
         row.append(button, menuToggle, menu);
-        items.append(row);
+        if(expandable){
+          button.addEventListener('keydown',event=>{
+            if(event.key==='ArrowRight'&&!columnState.expanded || event.key==='ArrowLeft'&&columnState.expanded){event.preventDefault();button.click();}
+          });
+          const branch=document.createElement('div');branch.className='object-table-branch';branch.append(row,columns);items.append(branch);
+          if(columnState.expanded)queueMicrotask(()=>loadNavigatorColumns(owner,name,columns,columnState));
+        }else items.append(row);
       }
       group.append(toggle, items);
       tree.append(group);
@@ -695,6 +770,11 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     try {
       const cached = JSON.parse(sessionStorage.getItem(objectCacheKey) || 'null');
       if (!navigatorCacheId || cached?.id !== navigatorCacheId || !Array.isArray(cached.data?.objects)) return false;
+      navigatorColumnState.clear();
+      for(const entry of cached.columnStates || []){
+        if(Array.isArray(entry) && typeof entry[0]==='string' && Array.isArray(entry[1]?.columns))
+          navigatorColumnState.set(entry[0],{columns:entry[1].columns,expanded:entry[1].expanded===true});
+      }
       objectRows = cached.data.objects;
       applyNavigatorObjects(cached.data);
       return true;
@@ -703,7 +783,29 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
 
   let navigatorRefreshGeneration = 0;
   let navigatorRefreshBusy = false;
-  async function refreshDatabaseNavigator(plan = null) {
+  let navigatorPendingRefresh = null;
+  let navigatorRefreshTask = null;
+  function refreshDatabaseNavigator(plan = null) {
+    const full = plan?.full === true || !Array.isArray(plan?.names) || plan.names.length === 0;
+    const pending = navigatorPendingRefresh || {full:false, names:[]};
+    const names = [...new Set([...pending.names, ...(Array.isArray(plan?.names) ? plan.names : [])])];
+    navigatorPendingRefresh = {full:full || pending.full || names.length > 64, names};
+    if (navigatorPendingRefresh.full) navigatorPendingRefresh.names = [];
+    if (!navigatorRefreshTask) {
+      navigatorRefreshTask = Promise.resolve().then(async () => {
+        while (navigatorPendingRefresh) {
+          const next = navigatorPendingRefresh;
+          navigatorPendingRefresh = null;
+          await performDatabaseNavigatorRefresh(next);
+        }
+      }).finally(() => {
+        navigatorRefreshTask = null;
+        if (navigatorPendingRefresh) void refreshDatabaseNavigator(navigatorPendingRefresh);
+      });
+    }
+    return navigatorRefreshTask;
+  }
+  async function performDatabaseNavigatorRefresh(plan = null) {
     const overlappingRefresh = navigatorRefreshBusy;
     navigatorRefreshBusy = true;
     const generation = ++navigatorRefreshGeneration;
@@ -716,6 +818,12 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load database objects.');
       if (generation !== navigatorRefreshGeneration) return;
+      for(const [key,state] of navigatorColumnState){
+        const [owner,name]=JSON.parse(key);
+        if(!partial || names.some(item=>String(typeof item==='string'?item:item.name || item.object_name || '').toUpperCase()===name || String(item).toUpperCase()===`${owner}.${name}`)){
+          navigatorColumnState.set(key,{expanded:state.expanded});
+        }
+      }
       objectRows = partial ? window.CompilerMergeObjects(objectRows,data.objects||[],names) : data.objects || [];
       applyNavigatorObjects(data);
       if (navigatorCacheId) {
@@ -740,37 +848,45 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
 
   const connectionChoiceKey = `oracle-connection-choice-${document.body.dataset.userId || 'current'}-${document.body.dataset.loginId || 'current-login'}`;
   let manualOracleDisconnect = false;
+  let oracleStatusGeneration = 0;
   // A fresh page load should always resume or recreate the Oracle session.
   // Manual disconnect only suppresses retries until this page is refreshed.
   try { sessionStorage.removeItem(connectionChoiceKey); } catch {}
   function requireManualConnection() {
+    oracleStatusGeneration++;
     manualOracleDisconnect = true;
   }
   function pauseReconnectUntilRefresh() {
+    oracleStatusGeneration++;
     manualOracleDisconnect = true;
     try { sessionStorage.removeItem(connectionChoiceKey); } catch {}
   }
 
+  function updateDatabaseVersion(data) {
+    const badge=$('#terminalService');
+    if(!badge)return;
+    badge.textContent=data.databaseLabel || (data.databaseVersion ? `Oracle Database ${data.databaseVersion}` : 'Oracle Database · version unavailable');
+    badge.setAttribute('data-theme-tooltip',data.databaseVersion ? `${badge.textContent} · Server version ${data.databaseVersion}` : badge.textContent);
+    badge.setAttribute('aria-label',badge.getAttribute('data-theme-tooltip'));
+  }
   function setStatus(connected, label, state) {
+    oracleStatusGeneration++;
     state = state || (connected ? 'connected' : 'disconnected');
+    if(!connected && $('#terminalService')){$('#terminalService').textContent=state==='connecting'?'Connecting to Oracle':'Oracle Database · disconnected';$('#terminalService').removeAttribute('data-theme-tooltip');}
     const wasConnected=$('#connectionDot').classList.contains('connected');
+    if (!connected && manualOracleDisconnect && (wasConnected || terminalQueue)) stopTerminalBatch();
+    if (connected && !wasConnected) {
+      disconnectedPasteUsed = false;
+      const notice = $('#terminalPasteNotice');
+      if (notice) { notice.hidden = true; notice.textContent = ''; }
+    }
     $('#connectionDot').classList.toggle('connected', state === 'connected');
     $('#connectionDot').classList.toggle('connecting', state === 'connecting');
     $('#connectionDot').classList.toggle('disconnected', state === 'disconnected');
     const [status, ...serviceParts] = label.split('·');
     $('#connectionLabel').textContent = state === 'connected' ? 'Connected' : status.trim();
     $('#connectionService').textContent = connected && serviceParts.length ? serviceParts.join('·').trim() : 'Oracle Database';
-    const navigatorHeading = $('.navigator-heading');
-    if (navigatorHeading && !$('#collapsedConnectionIndicator')) {
-      const indicator = document.createElement('span');
-      indicator.id = 'collapsedConnectionIndicator'; indicator.className = 'navigator-collapsed-connection';
-      indicator.setAttribute('aria-label', 'Database connection status'); indicator.innerHTML = '<i></i>';
-      navigatorHeading.insertBefore(indicator, $('#collapseNavigator'));
-    }
-    $('#collapsedConnectionIndicator')?.classList.toggle('connected', state === 'connected');
-    $('#collapsedConnectionIndicator')?.classList.toggle('connecting', state === 'connecting');
-    $('#collapsedConnectionIndicator')?.classList.toggle('disconnected', state === 'disconnected');
-    for (const led of [$('#navigatorStatusLed'), $('#terminalLed')]) { led.classList.toggle('online', state === 'connected'); led.classList.toggle('connecting', state === 'connecting'); led.classList.toggle('offline', state === 'disconnected'); }
+    for (const led of [$('#terminalLed')]) { led.classList.toggle('online', state === 'connected'); led.classList.toggle('connecting', state === 'connecting'); led.classList.toggle('offline', state === 'disconnected'); }
     if(state !== 'connected' || !wasConnected) $('#navigatorStatus').textContent = state === 'connecting' ? 'Connecting…' : state === 'connected' ? 'Objects ready' : 'Navigator offline';
     $('#terminalStatus').textContent = state === 'connected' ? 'Connected to Oracle' : state === 'connecting' ? 'Connecting to Oracle…' : 'Awaiting connection';
     const control = $('#openConnection');
@@ -779,7 +895,8 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     control.setAttribute('aria-label', connected ? 'Disconnect from Oracle' : 'Connect to Oracle');
     sessionUI?.setConnection(connected,label);
     if (connected && !wasConnected && !restoreNavigatorObjects()) refreshDatabaseNavigator();
-    else if(!connected) { objectRows = []; renderDatabaseObjects(); }
+    else if(!connected) { navigatorColumnState.clear();objectRows = []; renderDatabaseObjects(); }
+    if (connected) resumeSavedTerminalQueue();
   }
 
   function saveHistory() {
@@ -854,7 +971,48 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     table.append(thead, tbody);
     return window.WorkbenchPro?.grid ? window.WorkbenchPro.grid(table, columns, rows) : table;
   }
+  function hasSelectRows(sql, data) {
+    const first = window.CompilerWorkspace.scan(String(sql || '')).tokens.find(token => token.kind !== 'comment')?.text.toUpperCase();
+    return ['SELECT', 'WITH'].includes(first) && Boolean(data?.columns?.length) && Boolean(data?.rows?.length);
+  }
+  function selectResultData(sql, data) {
+    const selectResult = [...(data?.statementResults || [])].reverse().find(item => hasSelectRows(item.statement, item));
+    if (selectResult) return selectResult;
+    return hasSelectRows(sql, data) ? data : null;
+  }
+  function csvText(columns, rows) {
+    const encode = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
+    return [columns.map(column => column?.name || String(column)), ...rows].map(row => row.map(encode).join(',')).join('\r\n');
+  }
+  function downloadCsv(columns, rows, filename = 'query-results.csv') {
+    const blob = new Blob(['\uFEFF', csvText(columns, rows)], { type: 'text/csv;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  function updateQueryCsvExport() {
+    const button = $('#exportResultCsv');
+    if (button) button.hidden = !($('.result-tabs [data-result].active')?.dataset.result === 'data' && selectResultData(resultData?.sourceSql, resultData));
+  }
+  $('#exportResultCsv')?.addEventListener('click', () => {
+    const data = selectResultData(resultData?.sourceSql, resultData);
+    if (data) downloadCsv(data.columns, data.rows);
+  });
+  function createTerminalCsvButton(sql, data) {
+    if (!hasSelectRows(sql, data)) return null;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'terminal-csv-export tool-button';
+    button.textContent = '⇩ Export CSV';
+    button.setAttribute('aria-label', 'Export this SELECT result as CSV');
+    button.dataset.exportExclude = 'true';
+    button.addEventListener('click', () => downloadCsv(data.columns, data.rows, 'sqlcl-query-results.csv'));
+    return button;
+  }
   function renderResult() {
+    updateQueryCsvExport();
     const body = $('#resultBody');
     body.replaceChildren();
     if (!resultData) {
@@ -1098,7 +1256,39 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     } catch { /* Current output remains available if browser storage is full. */ }
   });
   let terminalQueue = null;
+  let recoveredTerminalQueue = null;
+  let terminalPageLeaving = false;
+  const terminalQueueLoginId = document.body.dataset.loginId || 'current-login';
   let terminalBatchCancelled = false;
+  let terminalConnectionGeneration = 0;
+  let disconnectedPasteUsed = false;
+  function terminalConnected() {
+    return !manualOracleDisconnect && $('#openConnection').dataset.connected === 'true';
+  }
+  function terminalPasteMessage(message) {
+    const notice = $('#terminalPasteNotice');
+    if (notice) { notice.textContent = message; notice.hidden = !message; }
+    if (message) showToast(message);
+  }
+  function stopTerminalBatch(message) {
+    recoveredTerminalQueue = null;
+    terminalConnectionGeneration++;
+    terminalBatchCancelled = true;
+    terminalSqlBuffer = '';
+    delete terminalInput.compilerPendingDraft;
+    try { sessionStorage.removeItem(terminalQueueKey); } catch {}
+    $('.terminal-substitution')?.dispatchEvent(new Event('terminal-cancel'));
+    if (terminalQueue) terminalPasteMessage(message || 'Database disconnected. Remaining SQLCL statements were cancelled. Reconnect and run your SQL again when ready.');
+  }
+  window.addEventListener('click', event => {
+    if (event.target.closest?.('#logoutBtn, a[href*="logout"], a[href*="signout"], [data-logout]')) {
+      manualOracleDisconnect = true;
+      stopTerminalBatch();
+      terminalInput.value = '';
+      terminalInput.dispatchEvent(new Event('input', {bubbles:true}));
+    }
+  }, true);
+  window.addEventListener('pagehide', () => {terminalPageLeaving = true;saveTerminalQueue();});
   document.addEventListener('keydown', event => {
     if (!(event.ctrlKey && event.key.toLowerCase() === 'c') || (!terminalQueue && !terminalInput.readOnly)) return;
     event.preventDefault();
@@ -1109,24 +1299,34 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     $('#terminalStatus').textContent = 'Stopping pasted statements…';
   }, true);
   function saveTerminalQueue() {
-    if (terminalBatchCancelled) { sessionStorage.removeItem(terminalQueueKey); return; }
-    if (!terminalQueue) { sessionStorage.removeItem(terminalQueueKey); return; }
-    terminalQueue.transcript = [...$('#terminalOutput').querySelectorAll('.terminal-entry')]
-      .map(entry => entry._outputSnapshot).filter(item => item && !item.data?.pending);
-    sessionStorage.setItem(terminalQueueKey, JSON.stringify(terminalQueue));
+    try {
+      const queued = terminalQueue || recoveredTerminalQueue;
+      if (terminalBatchCancelled || !queued) {sessionStorage.removeItem(terminalQueueKey);return;}
+      queued.loginId = terminalQueueLoginId;
+      queued.transcript = [...$('#terminalOutput').querySelectorAll('.terminal-entry')]
+        .map(entry => entry._outputSnapshot).filter(item => item && !item.data?.pending);
+      sessionStorage.setItem(terminalQueueKey, JSON.stringify(queued));
+    } catch { /* A full browser store must not stop the current batch. */ }
+  }
+  function resumeSavedTerminalQueue() {
+    if (!recoveredTerminalQueue || terminalQueue || !terminalConnected() || terminalPageLeaving) return;
+    const recovered = recoveredTerminalQueue;
+    recoveredTerminalQueue = null;
+    runPastedTerminalBatch('', recovered).catch(error => showToast(error.message || 'Saved SQLCL batch could not resume.'));
   }
   async function waitForTerminalConnection() {
-    while ($('#openConnection').dataset.connected !== 'true') {
-      if (terminalBatchCancelled) return false;
+    // Preserve an authorised batch during automatic connection recovery.
+    const generation = terminalConnectionGeneration;
+    while (!terminalConnected()) {
+      if (manualOracleDisconnect || terminalBatchCancelled || terminalPageLeaving || generation !== terminalConnectionGeneration) return false;
       $('#terminalStatus').textContent = 'Waiting for database connection…';
-      if (!manualOracleDisconnect && !reconnectPromise && Date.now() - lastReconnectAttempt >= 15000) {
-        await reconnectSavedCredentials();
-      }
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await new Promise(resolve => setTimeout(resolve, 250));
     }
-    return !terminalBatchCancelled;
+    return !terminalBatchCancelled && !terminalPageLeaving && generation === terminalConnectionGeneration;
   }
   async function execute(sql, { sqlplus = false, script = false, executionMode, inputSourceMap = null } = {}) {
+    const executionGeneration = terminalConnectionGeneration;
+    if (sqlplus && !terminalConnected()) {terminalPasteMessage('Database disconnected. Connect to Oracle, then run your SQLCL statements.');return null;}
     let statement = sql.trim();
     if (sqlplus && statement === '/') {
       if (!terminalSqlBuffer) {
@@ -1181,18 +1381,31 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     const terminalEntry = substitutionEntry || (sqlplus ? appendTerminalResult(statement, { pending: true }, null) : null);
     let responseReceived = false;
     try {
+      if (sqlplus && (terminalPageLeaving || executionGeneration !== terminalConnectionGeneration || !terminalConnected())) return null;
       const body = JSON.stringify({ sql: statement, sqlplus, autoCommit: sqlplus ? $('#sqlplusAutoCommit').checked : $('#plsqlAutoCommit').checked, script, executionMode, binds, editSource });
       if (sqlplus && terminalQueue && !terminalQueue.request) {
         terminalQueue.request = { id: crypto.randomUUID(), body };
         saveTerminalQueue();
       }
       const queuedRequest = sqlplus ? terminalQueue?.request : null;
+      const requestStarted = performance.now();
       const response = await fetch('/api/execute', {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(queuedRequest ? { 'X-Terminal-Request-Id': queuedRequest.id } : {}) },
         body: queuedRequest?.body || body
       });
       const data = await response.json();
+      data.clientDurationMs = Math.round(performance.now() - requestStarted);
+      if (sqlplus && terminalPageLeaving) return {pageLeaving:true};
       responseReceived = true;
+      if (response.ok && !data.disconnected && !data.sqlPlusDisconnected && !manualOracleDisconnect && executionGeneration === terminalConnectionGeneration) {
+        clearConnectionProblem();
+        if ($('#openConnection').dataset.connected !== 'true') {
+          setStatus(true, 'Connected · Oracle');
+        } else if (!terminalBatchCancelled) {
+          $('#terminalStatus').textContent = 'Connected to Oracle';
+        }
+      }
+      if (data.schemaHistoryWarning) showToast(data.schemaHistoryWarning);
       if (substitutionLines.length) {
         data.outputLines = [...substitutionLines, ...(data.outputLines || [])];
         if (data.statementResults?.length) data.statementResults[0].outputLines = [...substitutionLines, ...(data.statementResults[0].outputLines || [])];
@@ -1231,10 +1444,11 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
         else if (Array.isArray(data.statementResults) && data.statementResults.length) {
           terminalEntry?.remove();
           data.statementResults.forEach((item) => appendTerminalResult(item.statement, {
-            ...data, ...item,
+            ...data, ...item, clientDurationMs: data.statementResults.length === 1 ? data.clientDurationMs : null,
             durationMs: item.durationMs ?? (data.statementResults.length === 1 ? data.durationMs : undefined),
           }, item.error || null));
         } else appendTerminalResult(statement, data, null, terminalEntry);
+        if (data.sqlPlusDisconnected) { manualOracleDisconnect = true; stopTerminalBatch(); }
         if (data.sqlPlusDisconnected || data.disconnected) setStatus(false, 'Not connected');
         if (typeof data.sqlPlusAutoCommit === 'boolean') {
           sqlplusAutoCommit.checked = data.sqlPlusAutoCommit;
@@ -1244,11 +1458,12 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       }
       const refreshPlan=data.metadataRefresh;
       if (refreshPlan?.full || refreshPlan?.names?.length) {
-        const refresh = refreshDatabaseNavigator(refreshPlan);
-        if ($('#waitNavigatorRefresh')?.checked) await refresh;
+        // Metadata uses its own Oracle connection; never block the next statement.
+        void refreshDatabaseNavigator(refreshPlan);
       }
       return data;
     } catch (error) {
+      if (sqlplus && terminalPageLeaving) return { pageLeaving: true };
       if (sqlplus && terminalQueue && !responseReceived) {
         terminalEntry?.remove();
         setStatus(false, 'Waiting for connection');
@@ -1334,6 +1549,7 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     const entry = existingEntry || document.createElement('article');
     entry.className = data?.commentOnly ? 'terminal-entry terminal-comment' : 'terminal-entry';
     entry._outputSnapshot = { sql, data, error };
+    const csvButton = !error && createTerminalCsvButton(sql, data);
     if(existingEntry) {
       // The command was already echoed before the request; append only its result.
     } else if(data?.commentOnly){
@@ -1386,10 +1602,28 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       result.textContent = [...lines, data?.message || (lines.length ? '' : 'Statement executed successfully.')].filter(Boolean).join('\n');
       entry.append(result);
     }
+    if (csvButton) {
+      const count = entry.querySelector(':scope > .terminal-success');
+      if (count) {
+        const footer = document.createElement('div');
+        footer.className = 'terminal-result-footer';
+        footer.append(count, csvButton);
+        entry.append(footer);
+      } else entry.append(csvButton);
+    }
     if (!data?.pending && !data?.commentOnly && typeof data?.durationMs === 'number' && Number.isFinite(data.durationMs) && data.durationMs >= 0) {
       const timing = document.createElement('div');
       timing.className = 'terminal-execution-time';
       timing.textContent = `Execution time: ${Math.round(data.durationMs)} ms`;
+      if (typeof data.clientDurationMs === 'number' && Number.isFinite(data.clientDurationMs) && data.clientDurationMs >= 0) {
+        timing.textContent += ` · Response: ${Math.round(data.clientDurationMs)} ms`;
+      }
+      if (data.requestTimings) {
+        const t = data.requestTimings;
+        timing.textContent += ` · History: ${t.schemaHistoryMs} ms · Activity: ${t.portalHistoryMs} ms · Server: ${t.serverMs} ms`;
+        timing.setAttribute('data-theme-tooltip', `Server: ${t.serverMs} ms · Statement: ${t.statementMs} ms · Queue: ${t.queueMs} ms · Schema history: ${t.schemaHistoryMs} ms · Portal history: ${t.portalHistoryMs} ms`);
+      }
+
       entry.append(timing);
     }
     if (!existingEntry) output.insertBefore(entry, $('.terminal-prompt', output));
@@ -1449,6 +1683,7 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     }
     const data = await response.json();
     sessionUI?.setDetails(data);
+    if(data.connected)updateDatabaseVersion(data);
     return data;
   }
 
@@ -1476,10 +1711,9 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       clearConnectionProblem();
       setStatus(true, `Connected · ${data.service || data.user || payload.user}`);
       $('#connectionService').textContent = data.service || data.user || 'Oracle Database';
-      $('#terminalService').textContent = 'Oracle session';
       connectDialog.close();
       connectForm.elements.password.value = '';
-      showToast(save ? 'Connected. Credentials saved to your profile.' : 'Connected to Oracle.');
+      showToast((save ? 'Connected. Credentials saved to your profile.' : 'Connected to Oracle.') + (data.schemaHistoryWarning ? ' '+data.schemaHistoryWarning : ''));
       return true;
     } catch (errorValue) {
       error.textContent = connectionDiagnosis(errorValue.message);
@@ -1596,7 +1830,6 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       clearConnectionProblem();
       setStatus(true, `Connected · ${data.service || data.user || 'Oracle'}`);
       $('#connectionService').textContent = data.service || data.user || 'Oracle Database';
-      $('#terminalService').textContent = 'Oracle session';
       connectDialog.close();
       showToast('Connected using saved credentials.');
       return true;
@@ -1665,17 +1898,30 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     try { return await reconnectPromise; } finally { reconnectPromise=null; }
   }
   let statusRequest = null;
+  let portalStatusExpired = false;
   async function refreshStatus() {
+    if (portalStatusExpired) return null;
     if (statusRequest) return statusRequest;
+    const requestGeneration = oracleStatusGeneration;
     statusRequest = (async () => {
       try {
         const response=await fetch('/api/status',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)});
+        if (response.status === 401) {
+          portalStatusExpired = true;
+          setStatus(false, 'Portal session expired · sign in again');
+          // Re-enter the tab gate once; it resets stale authentication safely.
+          window.location.replace('/oracle-sql/');
+          return null;
+        }
         if (!response.ok) { showConnectionProblem('Workbench status request failed (HTTP ' + response.status + ')', true); return null; }
         const data=await response.json();
+        if (requestGeneration !== oracleStatusGeneration) return null;
+        if (manualOracleDisconnect) return false;
         sessionUI?.setDetails(data);
         sessionUI?.updateTransactions(data.transactions);
         if (connectionProblem?.dataset.transport === 'true') clearConnectionProblem();
         if(data.connected){
+          updateDatabaseVersion(data);
           navigatorCacheId = data.navigatorCacheId || '';
       clearConnectionProblem();
       setStatus(true,`Connected · ${data.service||data.user||data.loginUser||'Oracle'}`);
@@ -1962,7 +2208,9 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
         const snapshot = node._outputSnapshot;
         const sql = snapshot.sql || '';
         if (mode === 'statements') return sql;
-        const rendered = node.innerText || '';
+        const renderedNode = node.cloneNode(true);
+        renderedNode.querySelectorAll('[data-export-exclude]').forEach(control => control.remove());
+        const rendered = renderedNode.innerText || '';
         const detail = rendered.startsWith(sql) ? rendered.slice(sql.length).replace(/^\s+/, '') : rendered;
         return detail ? `${sql}\n\n-- Output / Error\n${detail}` : sql;
       });
@@ -2222,6 +2470,7 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       button.classList.toggle('active', active);
       button.setAttribute('aria-selected', String(active));
     });
+    updateQueryCsvExport();
     if (tab === 'history') {
       const body = $('#resultBody');
       body.replaceChildren();
@@ -2309,6 +2558,12 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     copy.addEventListener('click', async () => { if (entry.source === 'SQL*Plus') rememberInternalCopy(entry.sql); await navigator.clipboard.writeText(entry.sql); showToast('SQL copied.'); });
     actions.append(run, copy);
     row.append(meta, sql, actions);
+    if (window.CompilerWarnings?.hasWarning(entry.message)) {
+      const warning = document.createElement('pre');
+      warning.className = 'compiler-warning-detail';
+      warning.textContent = entry.message;
+      row.append(warning);
+    }
     return row;
   }
   async function loadCompilerHistory() {
@@ -2471,6 +2726,12 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       resultBadge.textContent = failed ? 'Failed' : 'Success';
       if (failed && entry.message) resultBadge.title = entry.message;
       resultCell.append(resultBadge);
+      if (window.CompilerWarnings?.hasWarning(entry.message)) {
+        const warning = document.createElement('small');
+        warning.className = 'compiler-warning-detail';
+        warning.textContent = entry.message;
+        resultCell.append(warning);
+      }
       const accessCell = document.createElement('td'); const accessBadge = document.createElement('span');
       accessBadge.className = `history-access-badge ${entry.isActive ? 'active' : 'inactive'}`;
       accessBadge.textContent = entry.isActive ? 'Active' : 'Inactive'; accessCell.append(accessBadge);
@@ -2982,23 +3243,8 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     const submitted = terminalInput.value.trim();
     let command = submitted;
     if (!command) return;
-    if (terminalQueue) {
-      const queuedBatch = window.CompilerWorkspace.pastedBatch(command);
-      const queuedCommands = queuedBatch.commands.length ? queuedBatch.commands : (terminalInputIsComplete(command) ? [command] : []);
-      if (!queuedCommands.length) {
-        showToast('Finish the SQL statement with ; before running it.');
-        return;
-      }
-      const inputMethod = currentInputMethod('sqlplus');
-      terminalQueue.commands.push(...queuedCommands);
-      terminalQueue.inputMethods ||= Array(terminalQueue.commands.length - queuedCommands.length).fill(terminalQueue.inputMethod || '');
-      terminalQueue.inputMethods.push(...queuedCommands.map(() => inputMethod));
-      terminalQueue.remaining = queuedBatch.remaining || terminalQueue.remaining || '';
-      terminalInput.value = '';
-      terminalInput.dispatchEvent(new Event('input', { bubbles: true }));
-      saveTerminalQueue();
-      return;
-    }
+    if (!terminalConnected()) {terminalPasteMessage('Database disconnected. Your text is a draft. Connect to Oracle, then click Run or press Enter to execute it.');return;}
+    if (terminalQueue || recoveredTerminalQueue) {terminalPasteMessage('A SQLCL batch is already running. Wait for it to finish before running more statements.');return;}
     if ($('#terminalRun').disabled && !executionBusy) return;
     if (window.CompilerWorkspace.pastedBatch(command).commands.length || terminalInputIsComplete(command) || executionBusy) {
       await runPastedTerminalBatch(command);
@@ -3314,20 +3560,10 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     if (highlight) { highlight.scrollTop = terminalInput.scrollTop; highlight.scrollLeft = terminalInput.scrollLeft; }
   });
   async function runPastedTerminalBatch(snapshot, recovered = null, sourceMapOverride = null) {
-    if (terminalQueue && !recovered) {
-      const queued = window.CompilerWorkspace.pastedBatch(snapshot);
-      const commands = queued.commands.length ? queued.commands : (terminalInputIsComplete(snapshot) ? [snapshot.trim()] : []);
-      if (!commands.length) return;
-      const inputMethod = currentInputMethod('sqlplus');
-      terminalQueue.commands.push(...commands);
-      terminalQueue.inputMethods ||= Array(terminalQueue.commands.length - commands.length).fill(terminalQueue.inputMethod || '');
-      terminalQueue.inputMethods.push(...commands.map(() => inputMethod));
-      terminalQueue.remaining = queued.remaining || terminalQueue.remaining || '';
-      terminalInput.value = '';
-      terminalInput.dispatchEvent(new Event('input', { bubbles: true }));
-      saveTerminalQueue();
-      return;
-    }
+    if (!terminalConnected()) {terminalPasteMessage('Database disconnected. Connect to Oracle, then run your SQLCL draft.');return;}
+    if (terminalQueue || recoveredTerminalQueue) {terminalPasteMessage('A SQLCL batch is already running. Wait for it to finish before pasting or running more statements.');return;}
+    const batchGeneration = terminalConnectionGeneration;
+    const cancelled = () => terminalBatchCancelled || batchGeneration !== terminalConnectionGeneration;
     terminalBatchCancelled = false;
     const batch = recovered || window.CompilerWorkspace.pastedBatch(snapshot);
     const batchSourceMap = sourceMapOverride || inputSourceRuns('sqlplus', snapshot);
@@ -3353,18 +3589,18 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       };
       terminalQueue.inputMethods ||= terminalQueue.commands.map(() => terminalQueue.inputMethod || '');
       saveTerminalQueue();
-      // Keep pasted work out of the input even while another execution or
-      // navigator refresh is finishing. The input stays editable; Enter appends
-      // new statements to this queue so they run after the current batch.
+      // One batch at a time; refresh restores its next index and request ID.
+      // Automatic disconnects wait; manual disconnects cancel the batch.
       while(executionBusy || $('#terminalRun').disabled) {
-        if (terminalBatchCancelled) return;
+        if (terminalPageLeaving || cancelled()) return;
         await new Promise(resolve=>setTimeout(resolve,50));
       }
       $('#terminalRun').disabled = true;
       saveTerminalQueue();
       let provenanceSearchOffset = 0;
       for (let index=terminalQueue.index; index<terminalQueue.commands.length; index++) {
-        if (terminalBatchCancelled) { remaining=''; break; }
+        if (terminalPageLeaving) return;
+        if (cancelled()) { remaining=''; break; }
         nextIndex = index;
         terminalInput.compilerPendingDraft = terminalQueue.commands.slice(index).join('\n')+'\n'+remaining;
         const command=advanceTerminalComments(terminalQueue.commands[index]);
@@ -3372,14 +3608,21 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
         const commandOffset = snapshot.indexOf(command, provenanceSearchOffset);
         if (commandOffset >= 0) provenanceSearchOffset = commandOffset + command.length;
         if (await waitForTerminalConnection() === false) {
-          remaining = terminalQueue.commands.slice(index).join('\n') + (remaining ? `\n${remaining}` : '');
+          stopTerminalBatch();
+          remaining = '';
           break;
         }
         const commandInputMethod = terminalQueue.inputMethods[index] || batchInputMethod;
         if (commandInputMethod) editMetrics.sqlplus.inputMethods.add(commandInputMethod);
         const result=await execute(command, { sqlplus:true, inputSourceMap: commandOffset >= 0 ? sliceInputSourceRuns(batchSourceMap, commandOffset, commandOffset + command.length) : [] });
-        if (terminalBatchCancelled) { remaining=''; break; }
-        if (result?.retryPending) { saveTerminalQueue(); index--; await new Promise(resolve=>setTimeout(resolve,1000)); continue; }
+        if (terminalPageLeaving) return;
+        if (cancelled()) { remaining=''; break; }
+        if (result?.retryPending) {
+          // Retain the request ID so the server can recover an existing result.
+          saveTerminalQueue();
+          index--;
+          continue;
+        }
         if (result === null) { remaining=terminalQueue.commands.slice(index).join('\n')+'\n'+remaining; break; }
         terminalCommandHistory.push(command);
         nextIndex = index + 1;
@@ -3396,17 +3639,18 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       saveTerminalQueue();
       terminalInput.dispatchEvent(new Event('input', { bubbles:true }));
     } catch (error) {
-      const pendingCommands = terminalQueue?.commands.slice(nextIndex).join('\n') || '';
+      const pendingCommands = cancelled() ? '' : terminalQueue?.commands.slice(nextIndex).join('\n') || '';
       terminalInput.value = [pendingCommands, remaining, terminalInput.value].filter(value => value && value.trim()).join('\n');
       terminalQueue = null;
       try { sessionStorage.removeItem(terminalQueueKey); } catch {}
       throw error;
     } finally {
-      if (terminalBatchCancelled) {
+      if (terminalPageLeaving) {saveTerminalQueue();return;}
+      if (cancelled()) {
         terminalQueue = null;
         terminalInput.value = '';
         try { sessionStorage.removeItem(terminalQueueKey); } catch {}
-        appendTerminalResult('^C', { message:'Pasted statement execution stopped. Remaining statements were not executed.' }, null);
+        appendTerminalResult('SQLCL batch stopped', { message:'Remaining statements were cancelled and will not run after reconnect. A statement already sent to Oracle may have completed; check its result before retrying.' }, null);
         $('#terminalStatus').textContent = $('#openConnection').dataset.connected === 'true' ? 'Connected to Oracle' : 'Awaiting connection';
       }
       delete terminalInput.compilerPendingDraft;
@@ -3420,6 +3664,10 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     event.preventDefault();
     if (terminalInput.readOnly) return;
     const pastedText = event.clipboardData.getData('text/plain');
+    if (!pastedText.trim()) return;
+    const offline = !terminalConnected();
+    if (terminalQueue || recoveredTerminalQueue) {terminalPasteMessage('A SQLCL batch is already running or stopping. Wait before pasting again.');return;}
+    if (offline && disconnectedPasteUsed) {terminalPasteMessage('Database disconnected. Only one paste is allowed until you reconnect. Your first paste is kept as a draft.');return;}
     const internal = consumeInternalCopy(pastedText);
     if (!internal) {
       reportCompilerPaste('SQL*Plus', pastedText);
@@ -3433,6 +3681,15 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     const trace = inputProvenance.sqlplus;
     trace.text = snapshot;
     trace.sources = [...trace.sources.slice(0, replaceStart), ...Array(text.length).fill(internal ? 'internal' : 'pasted'), ...trace.sources.slice(replaceEnd)];
+    if (offline) {
+      disconnectedPasteUsed = true;
+      terminalInput.setRangeText(text, replaceStart, replaceEnd, 'end');
+      inputProvenance.sqlplus.pending = internal ? 'internal' : 'pasted';
+      terminalInput.dispatchEvent(new InputEvent('input', {bubbles:true,inputType:'insertFromPaste'}));
+      terminalPasteMessage('Database disconnected. One paste is saved as a draft; nothing will run automatically. Connect to Oracle, review it, then click Run or press Enter.');
+      return;
+    }
+    terminalPasteMessage('');
     if (window.CompilerWorkspace.pastedBatch(snapshot).commands.length) {
       // Queue before painting: the entire pasted batch never enters the textarea.
       runPastedTerminalBatch(snapshot).catch(error => showToast(error.message || 'Pasted batch failed.'));
@@ -3546,16 +3803,63 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
   const exitFullscreenButton = document.createElement('button');
   exitFullscreenButton.type = 'button';
   exitFullscreenButton.className = 'ide-exit-fullscreen';
-  exitFullscreenButton.textContent = '↙ Exit full screen';
+  exitFullscreenButton.innerHTML = '<span aria-hidden="true">⤡</span><span>Exit full screen</span>';
   exitFullscreenButton.setAttribute('aria-label', 'Exit full screen');
   exitFullscreenButton.hidden = true;
-  shell.append(exitFullscreenButton);
+  $('.terminal-titlebar').append(exitFullscreenButton);
+  const fullscreenConnectionButton = document.createElement('button');
+  fullscreenConnectionButton.type = 'button';
+  fullscreenConnectionButton.className = 'ide-fullscreen-connection';
+  fullscreenConnectionButton.hidden = true;
+  exitFullscreenButton.before(fullscreenConnectionButton);
+  const fullscreenConnectionIndicator = document.createElement('i');
+  fullscreenConnectionIndicator.className = 'ide-fullscreen-connection-indicator';
+  fullscreenConnectionIndicator.setAttribute('role', 'img');
+  fullscreenConnectionIndicator.hidden = true;
+  fullscreenConnectionButton.before(fullscreenConnectionIndicator);
+  const headerConnectionButton = $('#openConnection');
+  function syncFullscreenConnection() {
+    const dot = $('#connectionDot');
+    const state = dot.classList.contains('connecting') ? 'connecting' : headerConnectionButton.dataset.connected === 'true' ? 'connected' : 'disconnected';
+    fullscreenConnectionIndicator.dataset.state = state;
+    fullscreenConnectionIndicator.setAttribute('aria-label', 'Database ' + state);
+    fullscreenConnectionIndicator.setAttribute('data-theme-tooltip', 'Database ' + state);
+    fullscreenConnectionButton.textContent = headerConnectionButton.textContent;
+    fullscreenConnectionButton.disabled = headerConnectionButton.disabled;
+    fullscreenConnectionButton.dataset.connected = headerConnectionButton.dataset.connected || 'false';
+    fullscreenConnectionButton.setAttribute('aria-label', headerConnectionButton.textContent.trim());
+  }
+  fullscreenConnectionButton.addEventListener('click', () => headerConnectionButton.click());
+  new MutationObserver(syncFullscreenConnection).observe(headerConnectionButton, {
+    childList: true, characterData: true, subtree: true, attributes: true,
+    attributeFilter: ['disabled', 'data-connected']
+  });
+  new MutationObserver(syncFullscreenConnection).observe($('#connectionDot'), { attributes: true, attributeFilter: ['class'] });
+  syncFullscreenConnection();
+
+  const fullscreenThemeButton=document.createElement('button');
+  fullscreenThemeButton.type='button';fullscreenThemeButton.className='ide-fullscreen-theme';fullscreenThemeButton.hidden=true;
+  function syncFullscreenTheme(){
+    const dark=document.documentElement.dataset.theme==='dark';
+    fullscreenThemeButton.textContent=dark?'☀ Light':'☾ Dark';
+    fullscreenThemeButton.setAttribute('aria-label',`Switch to ${dark?'light':'dark'} mode`);
+    fullscreenThemeButton.setAttribute('aria-pressed',String(dark));
+    fullscreenThemeButton.setAttribute('data-theme-tooltip',`Switch to ${dark?'light':'dark'} mode`);
+  }
+  fullscreenThemeButton.addEventListener('click',()=>document.querySelector('.compiler-appearance-menu [data-theme-toggle], [data-theme-toggle]')?.click());
+  document.addEventListener('ooc-theme-change',syncFullscreenTheme);
+  exitFullscreenButton.after(fullscreenThemeButton);syncFullscreenTheme();
+
   exitFullscreenButton.addEventListener('click', toggleFullscreen);
   function syncFullscreenControl() {
     syncFontSizeBounds();
     syncNavExpandControl();
     const active = shell.classList.contains('fullscreen-mode');
     exitFullscreenButton.hidden = !active;
+    fullscreenConnectionButton.hidden = !active;
+    fullscreenConnectionIndicator.hidden = !active;
+    fullscreenThemeButton.hidden = !active;
+
     $('#navFullscreenBtn').title = active ? 'Restore workspace' : 'Maximize workspace';
     $('#navFullscreenBtn').setAttribute('aria-label', active ? 'Restore workspace' : 'Maximize workspace');
     $('#navFullscreenBtn').textContent = active ? '↙' : '⛶';
@@ -3597,10 +3901,6 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     localStorage.setItem(`${settingPrefix}icon-nav`, String(collapsed));
   });
   $('#collapseNavigator').addEventListener('click', () => {
-    if (!$('#collapsedConnectionIndicator')) {
-      const indicator = document.createElement('span'); indicator.id = 'collapsedConnectionIndicator'; indicator.className = 'navigator-collapsed-connection'; indicator.setAttribute('aria-label', 'Database connection status'); indicator.innerHTML = '<i></i>';
-      $('.navigator-heading')?.insertBefore(indicator, $('#collapseNavigator'));
-    }
     const collapsed = main.classList.toggle('navigator-collapsed');
     $('#collapseNavigator').textContent = collapsed ? '»' : '«';
     $('#collapseNavigator').title = collapsed ? 'Expand navigator' : 'Collapse navigator';
@@ -3614,15 +3914,13 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
   $('#objectSearch').addEventListener('input', renderDatabaseObjects);
   $('#navSchema').addEventListener('change', renderDatabaseObjects);
   $('#objectTypeFilter').addEventListener('change', renderDatabaseObjects);
-  const waitForNavigatorRefresh = $('#waitNavigatorRefresh');
-  waitForNavigatorRefresh.checked = localStorage.getItem(`${settingPrefix}wait-navigator-refresh`) === 'true';
-  waitForNavigatorRefresh.addEventListener('change', () => localStorage.setItem(`${settingPrefix}wait-navigator-refresh`, String(waitForNavigatorRefresh.checked)));
   $('#refreshObjects').addEventListener('click', refreshDatabaseNavigator);
 
   $('#openConnection').addEventListener('click', async () => {
     if ($('#openConnection').dataset.connected === 'true') {
       if (sessionUI && !sessionUI.confirmDisconnect()) return;
       requireManualConnection();
+      stopTerminalBatch();
       // Finish any in-flight initial connection before closing its server session.
       if (reconnectPromise) await reconnectPromise;
       try {
@@ -3970,22 +4268,22 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     document.addEventListener('visibilitychange', () => { if (!document.hidden) loadStudentSharedCode(); });
   }
   try {
-    const recovered = JSON.parse(sessionStorage.getItem(terminalQueueKey) || 'null');
-    if (recovered?.commands?.length && Number.isInteger(recovered.index)) {
-      restoreTerminalCommandHistory(recovered.transcript || []);
-      (recovered.transcript || []).forEach(item => appendTerminalResult(item.sql, item.data, item.error));
-      runPastedTerminalBatch('', recovered).catch(error => showToast(error.message || 'Terminal queue could not resume.'));
-    } else {
-      const transcript = JSON.parse(sessionStorage.getItem(terminalTranscriptKey) || '[]');
-      restoreTerminalCommandHistory(transcript);
-      transcript.slice(-(personalTerminalBufferEntries || defaultTerminalBufferEntries)).forEach(item => appendTerminalResult(item.sql, item.data, item.error));
-    }
-  } catch { /* Leave ordinary draft recovery available if queue storage is unreadable. */ }
+    const saved = JSON.parse(sessionStorage.getItem(terminalQueueKey) || 'null');
+    if (saved?.loginId === terminalQueueLoginId && Array.isArray(saved.commands)
+        && saved.commands.every(command => typeof command === 'string')
+        && Number.isInteger(saved.index) && saved.index >= 0 && saved.index < saved.commands.length) {
+      recoveredTerminalQueue = saved;
+    } else sessionStorage.removeItem(terminalQueueKey);
+    const transcript = recoveredTerminalQueue?.transcript || JSON.parse(sessionStorage.getItem(terminalTranscriptKey) || '[]');
+    restoreTerminalCommandHistory(transcript);
+    transcript.slice(-(personalTerminalBufferEntries || defaultTerminalBufferEntries)).forEach(item => appendTerminalResult(item.sql, item.data, item.error));
+    resumeSavedTerminalQueue();
+  } catch { /* Leave the workspace usable if browser recovery storage is unavailable. */ }
   // A browser refresh may outlive the server's in-memory Oracle session.
   // Reuse it when status succeeds; otherwise create a fresh Oracle session
   // from the saved profile for this portal login.
   refreshStatus().then(connected => {
-    if (connected !== true && !manualOracleDisconnect) reconnectSavedCredentials();
+    if (connected === false && !manualOracleDisconnect) reconnectSavedCredentials();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
@@ -3994,7 +4292,7 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     });
   });
   window.setInterval(async () => {
-    if(executionBusy || reconnectPromise)return;
+    if(document.hidden || executionBusy || reconnectPromise)return;
     const connected=await refreshStatus();
     if (connected === false && !manualOracleDisconnect && Date.now() - lastReconnectAttempt >= 30000) {
       await reconnectSavedCredentials();

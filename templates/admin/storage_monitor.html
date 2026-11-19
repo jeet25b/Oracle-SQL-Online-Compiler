@@ -1,0 +1,23 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; Database storage quota</div>{% endblock %}
+{% block extrastyle %}{{ block.super }}<style>
+.storage-panel{background:var(--body-bg);color:var(--body-fg);border:1px solid var(--border-color);border-radius:8px;padding:18px;margin-bottom:18px}
+.storage-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.storage-refresh{background:var(--button-bg);color:var(--button-fg);padding:10px 16px;border-radius:5px}.storage-refresh:focus-visible{outline:2px solid var(--body-fg);outline-offset:3px}.storage-refresh:hover{background:var(--button-hover-bg);color:var(--button-fg)}
+.storage-scroll{overflow-x:auto;scrollbar-color:var(--body-quiet-color) var(--body-bg)}.storage-scroll table{width:100%;white-space:nowrap}.storage-panel p{line-height:1.6}.storage-panel progress{width:100%;height:16px;accent-color:var(--link-fg)}.storage-panel .storage-status{font-weight:700}.storage-panel h2{color:var(--body-fg)}
+</style>{% endblock %}
+{% block content %}
+<p><a href="{% url 'admin_storage_cleanup' %}">Open Storage cleanup</a></p>
+<div class="storage-header"><p>Monitor the portal database account’s storage allowance and largest objects.</p><a class="storage-refresh" href="{% url 'admin_storage_quota' %}">Refresh</a></div>
+{% if storage_error %}<p role="alert" class="errornote">{{ storage_error }}</p>{% endif %}
+{% if storage %}
+<section class="storage-panel"><h2>Account {{ storage.account }}</h2><p>Checked {{ storage.checked_at|date:"DATETIME_FORMAT" }}. Total allocated segments: <strong>{{ storage.total_allocated|filesizeformat }}</strong>.</p>
+{% for quota in storage.quotas %}
+<h3>{{ quota.name }} — <span class="storage-status">{{ quota.status }}</span></h3>
+<p><strong>{{ quota.used|filesizeformat }}</strong> used / {% if quota.unlimited %}Unlimited{% else %}<strong>{{ quota.limit|filesizeformat }}</strong> quota · <strong>{{ quota.remaining|filesizeformat }}</strong> remaining · {{ quota.percent|default_if_none:"0" }}% used{% endif %}</p>
+{% if not quota.unlimited %}<progress max="100" value="{{ quota.meter }}" aria-label="{{ quota.name }} quota usage">{{ quota.percent }}%</progress>{% endif %}
+{% if quota.status == "Critical" %}<p role="alert">Storage is nearly full or exhausted. New saves can fail before the remaining space reaches zero because Oracle allocates space in chunks. Ask the database administrator to increase this account’s quota.</p>{% elif quota.status == "Warning" %}<p role="status">Storage usage is above 80%. Plan additional capacity or review retention with your administrator.</p>{% endif %}
+{% empty %}<p>{% if storage.unrestricted %}This account has unlimited tablespace privileges.{% else %}No explicit tablespace quotas were reported. This does not mean unlimited storage; ask your database administrator to verify the account allowance.{% endif %}</p>{% endfor %}</section>
+<section class="storage-panel"><h2>Why storage grows</h2><p>SQL history, pasted SQL, project results, sample schemas, student answers and audit records use database space. Indexes and large-text fields also have their own allocations. These are allocated bytes, not exact text lengths or row counts; deleting rows may leave space allocated for reuse.</p><p>This page reads metadata only. It does not remove records or change quotas. It shows the portal account, not students’ separate Oracle schemas or the server’s disk space. Figures update when you select Refresh.</p></section>
+<section class="storage-panel"><h2>Largest objects, including text and indexes</h2><div class="storage-scroll"><table><thead><tr><th>Table / object</th><th>Allocated size</th></tr></thead><tbody>{% for table in storage.tables %}<tr><td>{{ table.name }}</td><td>{{ table.bytes|filesizeformat }}</td></tr>{% empty %}<tr><td colspan="2">No allocated segments reported.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="storage-panel"><h2>Largest individual segments</h2><p>Text-field ownership is shown where Oracle reports it; otherwise the segment name is retained.</p><div class="storage-scroll"><table><thead><tr><th>Table / object</th><th>Text field</th><th>Type</th><th>Tablespace</th><th>Allocated size</th></tr></thead><tbody>{% for segment in storage.segments %}<tr><td>{{ segment.table }}</td><td>{{ segment.column|default:"—" }}</td><td>{{ segment.type }}</td><td>{{ segment.tablespace }}</td><td>{{ segment.bytes|filesizeformat }}</td></tr>{% empty %}<tr><td colspan="5">No allocated segments reported.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endif %}{% endblock %}

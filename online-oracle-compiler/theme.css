@@ -356,7 +356,7 @@
   max-width:min(320px,calc(100vw - 16px));width:max-content;
   border:1px solid var(--ide-accent,var(--accent-strong));border-radius:8px;
   background:color-mix(in srgb,var(--ide-accent,var(--accent)) 16%,var(--ide-panel,var(--paper)));color:var(--ide-text,var(--ink));
-  box-shadow:0 4px 16px #0002;font:12px/1.4 "DM Sans","Segoe UI",sans-serif;
+  box-shadow:0 4px 16px #0002;font:500 12px/1.4 "DM Sans","Segoe UI",sans-serif;
   white-space:normal;overflow-wrap:anywhere;pointer-events:none;z-index:10050;
 }
 .site-theme-tooltip[hidden]{display:none!important}

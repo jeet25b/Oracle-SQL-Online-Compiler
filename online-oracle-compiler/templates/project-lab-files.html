@@ -1,0 +1,43 @@
+{% extends "base-dashboard.html" %}
+{% block page_title %}Project/Lab File{% endblock %}
+{% block page_heading %}Project/Lab File{% endblock %}
+{% block page_intro %}{% if portal_role == 'TEACHER' %}Share project and lab resources with your classes.{% else %}Open learning resources and instructions shared by your teachers.{% endif %}{% endblock %}
+{% block dashboard_content %}
+<section class="content-card project-library-card">
+  <div class="section-heading"><div><p class="section-kicker">CLASS RESOURCES</p><h2>{% if portal_role == 'TEACHER' %}Sample and shared files{% else %}Sample files and resources from your teachers{% endif %}</h2><p class="project-library-intro">{% if portal_role == 'TEACHER' %}Upload a sample SQL file, instructions, or a supporting document and choose which classes can see it.{% else %}Open a SQL or text file in your browser, download a resource, or ask a question in its discussion.{% endif %}</p></div><a class="ui-secondary-action project-checker-link" href="{% if portal_role == 'TEACHER' %}/portal/teacher/project-runs/{% else %}/portal/student/project-check/{% endif %}">Open file checker</a></div>
+  {% if notice %}<p class="project-library-notice" role="status">{{ notice }}</p>{% endif %}
+
+  {% if portal_role == 'TEACHER' %}
+  <details class="project-library-upload" open>
+    <summary>Upload a sample file</summary>
+    <form method="post" enctype="multipart/form-data" class="project-library-form">
+      {% csrf_token %}
+      {% for field in project_lab_file_form %}<label class="project-library-field">{{ field.label }}{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<span class="project-library-error">{{ error }}</span>{% endfor %}</label>{% endfor %}
+      {% for error in project_lab_file_form.non_field_errors %}<p class="project-library-error">{{ error }}</p>{% endfor %}
+      <button class="ui-primary-action" type="submit">Upload and share</button>
+    </form>
+  </details>
+  {% endif %}
+
+  {% if project_lab_files %}
+  <div class="project-library-list">
+    {% for item in project_lab_files %}
+    <article class="project-library-file">
+      <div class="project-library-file-main"><div class="project-library-file-heading"><h3>{{ item.title }}</h3><span class="project-library-file-type">{{ item.file.name|slice:"-5:"|upper }}</span></div>
+        {% if portal_role == 'TEACHER' %}<p class="project-library-class">{% for section in item.shared_classes.all %}{% if not forloop.first %}<br>{% endif %}{{ section.course.code }} · {{ section.display_label|default:section.name }}{% empty %}{{ item.class_section.course.code }} · {{ item.class_section.display_label|default:item.class_section.name }}{% endfor %}</p>{% endif %}
+        {% if item.description %}<p class="project-library-description">{{ item.description|linebreaksbr }}</p>{% endif %}
+        <p class="project-library-meta">{{ item.filename }} · Shared {{ item.created_at|date:"M j, Y, g:i A" }}{% if portal_role == 'STUDENT' %} · {{ item.uploaded_by.get_full_name|default:item.uploaded_by.username }}{% endif %}</p>
+      </div>
+      <div class="project-library-file-actions"><a class="ui-secondary-action" href="/portal/project-lab-files/{{ item.pk }}/file/">View / open</a><a class="ui-secondary-action" href="/portal/project-lab-files/{{ item.pk }}/file/?download=1">Download</a>
+        {% if portal_role == 'TEACHER' %}<form method="post" class="project-library-delete">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="file_id" value="{{ item.pk }}"><button class="ui-secondary-action" type="submit">Remove</button></form>{% endif %}
+      </div>
+      <details class="project-file-discussion"><summary>Comments and discussion ({{ item.comments.count }})</summary>{% for comment in item.comments.all %}<article><strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong><small>{{ comment.created_at|date:"M j, Y · g:i A" }}</small><p>{{ comment.body|linebreaksbr }}</p></article>{% empty %}<p>No comments yet.</p>{% endfor %}<form method="post" class="project-file-comment">{% csrf_token %}<input type="hidden" name="action" value="comment"><input type="hidden" name="file_id" value="{{ item.pk }}"><label for="project-file-comment-{{ item.pk }}">Add a comment</label><textarea id="project-file-comment-{{ item.pk }}" name="body" maxlength="5000" rows="3" required></textarea><button class="ui-secondary-action" type="submit">Post comment</button></form></details>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}<div class="project-library-empty"><span aria-hidden="true">▤</span><h3>No project/lab files yet</h3><p>{% if portal_role == 'TEACHER' %}Share a file above and select one of your classes.{% else %}Your teachers haven’t shared any project or lab files with your classes yet.{% endif %}</p></div>{% endif %}
+</section>
+<style>
+.project-library-card{color:var(--text)}.project-library-intro{max-width:720px;color:var(--muted);line-height:1.55}.project-library-upload{margin:20px 0;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}.project-library-upload summary{font-weight:700;cursor:pointer}.project-library-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.project-library-field{display:grid;align-content:start;gap:7px;font-size:13px;font-weight:600}.project-library-field:nth-child(2){grid-column:1/-1}.project-library-field small{color:var(--muted);font-weight:400}.project-library-field input,.project-library-field textarea,.project-library-field select{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:inherit}.project-library-field input[type=file]{padding:8px}.project-library-form>button{justify-self:start}.project-library-error{color:var(--status-error);font-size:12px}.project-library-notice{padding:11px 13px;border:1px solid var(--status-success);border-radius:9px;color:var(--status-success)}.project-library-list{display:grid;gap:12px;margin-top:20px}.project-library-file{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:14px 22px;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}.project-library-file-main{min-width:0}.project-library-file-heading{display:flex;align-items:center;gap:9px}.project-library-file h3{margin:0;font-size:16px;overflow-wrap:anywhere}.project-library-file-type{padding:3px 7px;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:10px;font-weight:700;white-space:nowrap}.project-library-class{margin:7px 0 0;color:var(--accent-strong);font-size:12px;font-weight:600;line-height:1.6}.project-library-description{margin:8px 0;color:var(--text);line-height:1.5}.project-library-meta{margin:8px 0 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.project-library-file-actions{grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:7px}.project-library-delete{margin:0}.project-library-delete button{color:var(--status-error)}.project-library-empty{padding:42px 16px;text-align:center;color:var(--muted)}.project-library-empty>span{font-size:28px;color:var(--accent-strong)}.project-library-empty h3{margin:10px 0 5px;color:var(--text)}.project-library-empty p{margin:0}.project-checker-link{align-self:start}.project-file-discussion{grid-column:1/-1;min-width:0;border-top:1px solid var(--border);padding-top:12px}.project-file-discussion summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600}.project-file-discussion article{padding:9px 0;border-bottom:1px solid var(--border)}.project-file-discussion small{margin-left:8px;color:var(--muted)}.project-file-discussion p{margin:5px 0}.project-file-comment{display:grid;gap:8px;margin-top:12px;max-width:700px}.project-file-comment textarea{padding:9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}.project-file-comment button{justify-self:start}@media(max-width:700px){.project-library-form{grid-template-columns:1fr}.project-library-field:nth-child(2){grid-column:auto}.project-library-file{grid-template-columns:1fr}.project-library-file-actions{grid-column:1;grid-row:auto;justify-content:flex-start}.project-library-file-actions>*{flex:0 1 auto}.project-library-file-actions a{text-align:center}}
+</style>
+{% endblock %}

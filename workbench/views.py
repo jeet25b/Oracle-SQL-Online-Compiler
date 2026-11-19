@@ -15,6 +15,7 @@ from weakref import WeakValueDictionary
 
 import oracledb
 from .password_privacy import redact_text
+from .schema_history import SchemaHistoryRecorder, ensure_history_table, start_history_warmup
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Subquery
@@ -209,6 +210,9 @@ def _close_oracle_session(session):
         for token, current in list(_oracle_session_tokens.items()):
             if current is session:
                 _oracle_session_tokens.pop(token, None)
+    history_recorder = session.pop('schema_history_recorder', None)
+    if history_recorder is not None:
+        history_recorder.close()
     for connection_name in ("sqlplus", "editor"):
         connection = session.get(connection_name)
         if connection:
@@ -452,6 +456,24 @@ def connect_options(data):
     return options
 
 
+def oracle_version_info(connection):
+    """Report server metadata; never infer a database version from a service name."""
+    version = getattr(connection, 'version', '')
+    version = version if isinstance(version, str) and re.fullmatch(r'\d+(?:\.\d+)+', version) else ''
+    label = f'Oracle Database {version}' if version else 'Oracle Database · version unavailable'
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT banner FROM v$version WHERE banner LIKE 'Oracle%Database%' AND ROWNUM = 1")
+            row = cursor.fetchone()
+            banner = row[0] if row and isinstance(row[0], str) else ''
+            match = re.match(r'^(Oracle (?:AI )?Database \d+(?:ai|c|g)?)\b', banner, re.I)
+            if match:
+                label = match.group(1)
+    except Exception:
+        pass  # Restricted schemas still expose the driver's actual server version.
+    return {'databaseVersion': version, 'databaseLabel': label}
+
+
 def connect_info(connection, connect_string, requested_user):
     with connection.cursor() as cursor:
         cursor.execute("SELECT SYS_CONTEXT('USERENV','SERVICE_NAME'), USER FROM dual")
@@ -473,7 +495,7 @@ def connect_info(connection, connect_string, requested_user):
         raise ValueError("This workbench requires the CONNECT and RESOURCE roles. Have a database administrator provision the restricted schema account.")
     if privileges & elevated_privileges:
         raise ValueError("This Oracle account has direct or elevated system privileges and cannot be used with the workbench.")
-    return {"connected": True, "user": user, "loginUser": str(requested_user or "").strip(), "service": service,
+    return {**oracle_version_info(connection), "connected": True, "user": user, "loginUser": str(requested_user or "").strip(), "service": service,
             "defaultSchemaOnly": is_default_connection(connect_string, user or requested_user)}
 
 
@@ -666,6 +688,12 @@ def _open_oracle_session(request, user, password, connect_string, save_credentia
         options = connect_options({"user": user, "password": password, "connectString": connect_string})
         connection = open_oracle_connection(options)
         result = connect_info(connection, connect_string, user)
+        try:
+            ensure_history_table(connection)
+            result['schemaHistoryTable'] = 'PORTAL_SQL_HISTORY'
+        except Exception:
+            result['schemaHistoryWarning'] = 'Connected, but PORTAL_SQL_HISTORY could not be created or verified. Check schema privileges and existing table structure.'
+
         if save_credentials is not None:
             if save_credentials:
                 request.user.set_oracle_credentials(user, password, connect_string)
@@ -693,6 +721,7 @@ def _open_oracle_session(request, user, password, connect_string, save_credentia
             _oracle_sessions[session_key] = state
         if getattr(request.user, "role", None) == "STUDENT":
             _ensure_independent_compiler_token(request, state)
+        start_history_warmup(state, lambda credentials: open_oracle_connection(connect_options(credentials)))
         connection = None
         response_data = {**result, "saved": True, "user": user, "connectString": connect_string} if expose_saved_details else result
         response = JsonResponse(response_data)
@@ -778,6 +807,8 @@ def oracle_status(request):
                     pass
             # A stale terminal must never discard an independent editor transaction.
             return _refresh_compiler_session_cookie(JsonResponse({**status, "connected": bool(session.get("editor") or session.get("sqlplus"))}), request)
+        if 'databaseLabel' not in status:
+            status.update(oracle_version_info(connection))
         return _refresh_compiler_session_cookie(JsonResponse({**status, "connected": True, "transactions": _oracle_transactions(session)}), request)
     finally:
         operation_lock.release()
@@ -1022,6 +1053,7 @@ def _execute_sql_request(request):
     session = current_oracle_session(request)
     if not session: return json_error("Connect to Oracle first.", 401)
     started = time.monotonic(); connection = None; failing = ""
+    queue_ms = history_ms = portal_history_ms = 0.0
     statement_history_recorded = False
     history_edit_source = payload.get("editSource")
     history_input_method = (history_edit_source.get("inputMethod", "")
@@ -1042,7 +1074,16 @@ def _execute_sql_request(request):
     if payload.get("sqlplus") and isinstance(payload.get("autoCommit"), bool):
         sqlplus_settings["autocommit"] = payload["autoCommit"]
     operation_lock = session.setdefault("operation_lock", RLock())
+    queue_started = time.monotonic()
     operation_lock.acquire()
+    queue_ms = (time.monotonic() - queue_started) * 1000
+    history_recorder = session.get('schema_history_recorder')
+    if history_recorder is None:
+        history_recorder = SchemaHistoryRecorder(session.get('settings', {}), '', '',
+            lambda credentials: open_oracle_connection(connect_options(credentials)))
+        history_recorder.table_verified = session.get('status', {}).get('schemaHistoryTable') == 'PORTAL_SQL_HISTORY'
+        session['schema_history_recorder'] = history_recorder
+    history_request_started = False
     try:
         connection = session.get(connection_key)
         if connection:
@@ -1078,6 +1119,7 @@ def _execute_sql_request(request):
             failing = statement
             statement_started = time.monotonic()
             statement_status, statement_row_count, statement_message = "success", 0, ""
+            statement_executed = False
             try:
                 explain_statement = _unwrap_explain_plan(statement)
                 if explain_statement != statement:
@@ -1197,6 +1239,7 @@ def _execute_sql_request(request):
                         try: connection.rollback()
                         except Exception: pass
                     raise ValueError(error_text)
+                statement_executed = True
                 if result_columns: columns, rows = result_columns, result_rows
                 if rows_affected is not None: affected = rows_affected
                 output.extend(output_lines)
@@ -1225,22 +1268,39 @@ def _execute_sql_request(request):
                     _validated_input_source_map(history_source_runs, history_source_start, history_source_start + len(display_statement))
                     if history_source_start >= 0 else []
                 )
+                history_started = time.monotonic()
+                if statement_executed and statement_status == 'success':
+                    if not history_request_started:
+                        history_recorder.begin_request(
+                            getattr(getattr(request, 'user', None), 'get_username', lambda: '')(),
+                            'SQLCL' if payload.get('sqlplus') else 'SQL WorkSheet')
+                        history_request_started = True
+                    history_recorder.record(display_statement, statement_duration_ms, statement_row_count)
+                history_ms += (time.monotonic() - history_started) * 1000
+                portal_history_started = time.monotonic()
                 _record_compiler_query(request, display_statement, connection_key, statement_status,
                                        statement_duration_ms, statement_row_count,
                                        statement_message, statement_edit_source)
+                portal_history_ms += (time.monotonic() - portal_history_started) * 1000
                 # Input metrics belong to the submitted batch, not every statement.
                 history_edit_source = None
                 statement_history_recorded = True
         duration_ms = round((time.monotonic()-started)*1000)
         from .object_refresh import metadata_refresh
         plan_tree = next((item["planTree"] for item in reversed(statement_results) if "planTree" in item), None)
-        return JsonResponse({"metadataRefresh": metadata_refresh(statement_results), "columns": columns, "rows": rows, "outputLines": output, "rowsAffected": affected, "queryPlanTree": plan_tree,
+        timings = {"serverMs": duration_ms, "queueMs": round(queue_ms),
+                   "statementMs": sum(item.get("durationMs", 0) for item in statement_results),
+                   "schemaHistoryMs": round(history_ms), "portalHistoryMs": round(portal_history_ms)}
+        response = JsonResponse({"requestTimings": timings, "metadataRefresh": metadata_refresh(statement_results), "columns": columns, "rows": rows, "outputLines": output, "rowsAffected": affected, "queryPlanTree": plan_tree,
             "truncated": bool(columns and len(rows) == MAX_ROWS), "maxRows": MAX_ROWS,
             "durationMs": duration_ms, "message": " · ".join(messages), "statementsExecuted": len(messages),
             "statementResults": statement_results, "executionErrors": execution_errors,
+            "schemaHistoryTable": "PORTAL_SQL_HISTORY", "schemaHistoryWarning": history_recorder.warning,
             "transactionPending": _oracle_transaction_pending(connection),
             "sqlPlusAutoCommit": sqlplus_settings["autocommit"] if payload.get("sqlplus") else None,
             "sqlPlusHeading": sqlplus_settings["heading"], "sqlPlusFeedback": sqlplus_settings["feedback"]})
+        response["Server-Timing"] = ", ".join(f"{name};dur={value}" for name, value in timings.items())
+        return response
     except Exception as exc:
         message = getattr(exc, "message", str(exc)); code = getattr(exc, "code", None); offset = getattr(exc, "offset", None)
         if connection is None and not statement_history_recorded:
@@ -1259,6 +1319,8 @@ def _execute_sql_request(request):
         return json_error(message, 400, code=code, offset=offset, statement=failing or None, disconnected=broken)
 
     finally:
+        if history_recorder.unavailable:
+            history_recorder.close()
         operation_lock.release()
 
 
@@ -1296,40 +1358,42 @@ def _record_compiler_query(request, sql, connection_key, status, duration_ms, ro
             input_method=input_method, input_source_map=input_source_map,
             pasted_texts=pasted_texts, **edit_metrics,
         )
-        attendance_id = request.session.get("attendance_session_id")
-        attendance = AttendanceSession.objects.filter(pk=attendance_id, user=request.user).first() if attendance_id else None
-        if attendance and attendance.logout_at and attendance.logout_estimated:
-            attendance.logout_at = None
-            attendance.logout_estimated = False
-            attendance.end_reason = ""
-        if attendance and attendance.logout_at is None:
-            now = timezone.now()
-            attendance.last_activity_at = now
-            attendance.last_heartbeat_at = now
-            attendance.is_active_now = True
-            attendance.compiler_active = True
-            attendance.current_page = "compiler"
-            attendance.save(update_fields=("last_activity_at", "last_heartbeat_at", "is_active_now", "compiler_active", "current_page", "logout_at", "logout_estimated", "end_reason"))
-            current_slice = attendance.activity_slices.filter(ended_at__isnull=True).order_by("-started_at", "-id").first()
-            if not current_slice:
-                current_slice = CompilerActivitySlice.objects.create(
-                    attendance_session=attendance, class_section=attendance.class_section, lab=attendance.lab,
-                    started_at=now, last_heartbeat_at=now, last_activity_at=now,
-                    current_page="compiler", is_active_now=True, compiler_active=True,
-                )
-            else:
-                current_slice.last_heartbeat_at = now
-                current_slice.last_activity_at = now
-                current_slice.current_page = "compiler"
-                current_slice.is_active_now = True
-                current_slice.compiler_active = True
-                current_slice.save(update_fields=("last_heartbeat_at", "last_activity_at", "current_page", "is_active_now", "compiler_active"))
-        CompilerExecutionEvent.objects.create(
-            student=request.user, attendance_session=attendance,
-            class_section=attendance.class_section if attendance else None,
-            lab=attendance.lab if attendance else None, source=source, status=status,
-            duration_ms=elapsed, row_count=rows, **edit_metrics,
-        )
+        from django.db import transaction
+        with transaction.atomic():
+            attendance_id = request.session.get("attendance_session_id")
+            attendance = AttendanceSession.objects.filter(pk=attendance_id, user=request.user).first() if attendance_id else None
+            if attendance and attendance.logout_at and attendance.logout_estimated:
+                attendance.logout_at = None
+                attendance.logout_estimated = False
+                attendance.end_reason = ""
+            if attendance and attendance.logout_at is None:
+                now = timezone.now()
+                attendance.last_activity_at = now
+                attendance.last_heartbeat_at = now
+                attendance.is_active_now = True
+                attendance.compiler_active = True
+                attendance.current_page = "compiler"
+                attendance.save(update_fields=("last_activity_at", "last_heartbeat_at", "is_active_now", "compiler_active", "current_page", "logout_at", "logout_estimated", "end_reason"))
+                current_slice = attendance.activity_slices.filter(ended_at__isnull=True).order_by("-started_at", "-id").first()
+                if not current_slice:
+                    current_slice = CompilerActivitySlice.objects.create(
+                        attendance_session=attendance, class_section_id=attendance.class_section_id, lab_id=attendance.lab_id,
+                        started_at=now, last_heartbeat_at=now, last_activity_at=now,
+                        current_page="compiler", is_active_now=True, compiler_active=True,
+                    )
+                else:
+                    current_slice.last_heartbeat_at = now
+                    current_slice.last_activity_at = now
+                    current_slice.current_page = "compiler"
+                    current_slice.is_active_now = True
+                    current_slice.compiler_active = True
+                    current_slice.save(update_fields=("last_heartbeat_at", "last_activity_at", "current_page", "is_active_now", "compiler_active"))
+            CompilerExecutionEvent.objects.create(
+                student=request.user, attendance_session=attendance,
+                class_section_id=attendance.class_section_id if attendance else None,
+                lab_id=attendance.lab_id if attendance else None, source=source, status=status,
+                duration_ms=elapsed, row_count=rows, **edit_metrics,
+            )
     except Exception:
         # Query execution must still return its Oracle result if history storage is unavailable.
         pass

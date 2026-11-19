@@ -1,0 +1,68 @@
+/* Compiler readability: scoped to light mode to preserve the approved dark theme. */
+html[data-theme="light"] body.oracle-ide-page {
+  --compiler-ui-font: "Segoe UI", Arial, sans-serif;
+  --compiler-code-font: Consolas, "Cascadia Code", monospace;
+  font-family: var(--compiler-ui-font);
+}
+html[data-theme="light"] .oracle-ide-page :is(button, select, input, .terminal-titlebar, .terminal-toolbar, .database-navigator, .terminal-foot) {
+  font-family: var(--compiler-ui-font);
+}
+html[data-theme="light"] .oracle-ide-page :is(.navigator-select, .navigator-search input, .object-group-toggle, .object-tree-item) {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ide-text);
+}
+html[data-theme="light"] .oracle-ide-page :is(.navigator-label, .navigator-schema-label, .navigator-footer, .terminal-foot, .syntax-color-legend, .terminal-titlebar small) {
+  font-family: var(--compiler-ui-font);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.5;
+  color: var(--ide-text);
+}
+html[data-theme="light"] .oracle-ide-page :is(.navigator-heading, .terminal-main-title) {
+  font-family: var(--compiler-ui-font);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ide-text);
+}
+html[data-theme="light"] .oracle-ide-page :is(.terminal-output, .terminal-command, .terminal-table, .terminal-prompt label, .terminal-input-wrap textarea, #terminalInputHighlight) {
+  font-family: var(--compiler-code-font);
+  letter-spacing: 0;
+}
+html[data-theme="light"] .oracle-ide-page .terminal-table th {
+  color: var(--ide-text);
+  font-weight: 600;
+}
+html[data-theme="light"] .oracle-ide-page .terminal-foot {
+  background: var(--ide-panel-2);
+  border-color: var(--ide-border);
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+html[data-theme="light"] .oracle-ide-page .terminal-foot > span {
+  color: var(--ide-text);
+}
+html[data-theme="light"] .oracle-ide-page .navigator-search input::placeholder {
+  color: var(--ide-muted);
+  opacity: 1;
+}
+
+/* A modest weight increase across compiler text in both color modes. */
+html[data-theme] body.oracle-ide-page {
+  font-weight: 500;
+}
+html[data-theme] body.oracle-ide-page :is(p, small, label, input, select, textarea, td, dt, dd, output, .terminal-output, .terminal-foot, .navigator-footer, .navigator-label, .navigator-schema-label, .navigator-connection, .syntax-color-legend, .terminal-execution-time) {
+  font-weight: 500;
+}
+html[data-theme] body.oracle-ide-page :is(button, .tool-button, .icon-button, .object-group-toggle, .object-tree-item, .navigator-select, .navigator-search input, .sqlplus-toolbar-check, .ide-back-link, .ide-nav-item, .terminal-foot button) {
+  font-weight: 600;
+}
+html[data-theme] body.oracle-ide-page :is(h1, h2, h3, h4, strong, b, th, .navigator-heading, .terminal-main-title) {
+  font-weight: 700;
+}
+/* Keep the native caret and every highlighted token at the same weight. */
+html[data-theme] body.oracle-ide-page :is(.terminal-command, #terminalInputHighlight, .terminal-input-wrap textarea, .code-highlight, .code-editor textarea, .history-syntax) {
+  font-weight: 700;
+}

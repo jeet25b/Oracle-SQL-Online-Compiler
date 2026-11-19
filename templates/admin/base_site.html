@@ -8,7 +8,7 @@
 {% if user.is_anonymous %}{% include "admin/color_theme_toggle.html" %}{% endif %}
 {% endblock %}
 
-{% block nav-global %}{% endblock %}
+{% block nav-global %}{% if user.is_superuser %}<nav aria-label="Database administration"><a href="{% url 'admin_storage_quota' %}" style="color:var(--header-link-color);padding:8px 12px;display:inline-block">Database storage quota</a><a href="{% url 'admin_storage_cleanup' %}" style="color:var(--header-link-color);padding:8px 12px;display:inline-block">Storage cleanup</a></nav>{% endif %}{% endblock %}
 
 {% block extrastyle %}
 {{ block.super }}

@@ -1,5 +1,8 @@
 {% extends "base-dashboard.html" %}
-{% block page_title %}Student dashboard
+{% block page_title %}Student dashboard{% endblock %}
+
+
+
 
 
 
@@ -16,7 +19,8 @@
     padding: 0 !important;
   }
 
-  .student-action-chip, .teacher-action-chip, .hub-btn {
+  /* ALL BUTTONS 100% UNIFORM DARK STYLE (NO PURPLE) */
+  .student-action-chip, .teacher-action-chip, .hub-btn, .hub-btn-primary, .chip-primary {
     display: inline-flex !important;
     align-items: center !important;
     gap: 8px !important;
@@ -35,7 +39,8 @@
     cursor: pointer !important;
   }
 
-  .student-action-chip:hover, .teacher-action-chip:hover, .hub-btn:hover {
+  /* Uniform 3D Hover & Accent Glow */
+  .student-action-chip:hover, .teacher-action-chip:hover, .hub-btn:hover, .hub-btn-primary:hover, .chip-primary:hover {
     transform: translateY(-1px) !important;
     border-color: var(--accent-strong, #6366f1) !important;
     background-color: color-mix(in srgb, var(--accent-strong, #6366f1) 18%, var(--surface, #0c1727)) !important;
@@ -44,23 +49,9 @@
     text-decoration: none !important;
   }
 
-  .student-action-chip:focus-visible, .teacher-action-chip:focus-visible, .hub-btn:focus-visible {
+  .student-action-chip:focus-visible, .teacher-action-chip:focus-visible, .hub-btn:focus-visible, .hub-btn-primary:focus-visible, .chip-primary:focus-visible {
     outline: 2px solid var(--accent-strong, #6366f1) !important;
     outline-offset: 2px !important;
-  }
-
-  .student-action-chip.chip-primary, .teacher-action-chip.chip-primary, .hub-btn-primary {
-    background: linear-gradient(135deg, var(--accent, #6366f1), var(--accent-strong, #4f46e5)) !important;
-    color: #ffffff !important;
-    border: 1px solid var(--accent-strong, #4f46e5) !important;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent-strong, #6366f1) 25%, transparent) !important;
-  }
-
-  .student-action-chip.chip-primary:hover, .teacher-action-chip.chip-primary:hover, .hub-btn-primary:hover {
-    filter: brightness(1.1) !important;
-    transform: translateY(-1px) !important;
-    box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-strong, #6366f1) 45%, transparent) !important;
-    color: #ffffff !important;
   }
 
   .chip-icon, .hub-btn span {
@@ -68,39 +59,72 @@
   }
 </style>
 
-{% endblock %}
+
+
+
+
+<style id="interactiveMetricsStyle">
+  .dashboard-welcome-hub, .welcome-hub-actions, .student-quick-actions, .welcome-hub-title, .welcome-hub-pill { display: none !important; }
+  .metric-card.card-interactive {
+    display: flex !important;
+    text-decoration: none !important;
+    color: inherit !important;
+    cursor: pointer !important;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+  }
+  .metric-card.card-interactive:hover {
+    transform: translateY(-3px) !important;
+    border-color: var(--accent-strong, #6366f1) !important;
+    box-shadow: 0 10px 24px color-mix(in srgb, var(--accent-strong, #6366f1) 22%, transparent) !important;
+  }
+  .metric-card.card-interactive:hover small {
+    color: var(--accent-strong, #6366f1) !important;
+  }
+  .metric-card.card-empty { cursor: default !important; opacity: .72; }
+  .metric-card.card-empty:hover { transform: none !important; border-color: var(--border) !important; box-shadow: none !important; }
+  .metric-card.card-empty small { color: var(--muted) !important; }
+  /* Keep emoji/icon glyphs on the platform emoji font; inherited UI fonts can
+     otherwise make them disappear after the webfont finishes loading. */
+  .metric-icon, .course-avatar, .assignment-icon, .side-link > span { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif !important; font-style: normal !important; font-weight: 400 !important; }
+</style>
+
 {% block page_heading %}Good to see you, {{ user.first_name|default:user.username }}{% endblock %}
 {% block page_intro %}Pick up where you left off and keep building your SQL skills.{% endblock %}
 {% block dashboard_content %}
 
 
-<div class="dashboard-welcome-hub" role="region" aria-label="Quick Actions" style="margin: 14px 0 26px; padding: 0; background: transparent; border: none; box-shadow: none;">
-  <div class="welcome-hub-actions" style="display: flex; flex-wrap: wrap; gap: 18px; margin: 0; padding: 0;">
-    <a href="/online-compiler" class="hub-btn hub-btn-primary" style="display: inline-flex; align-items: center; gap: 10px; padding: 11px 22px; margin-right: 18px; margin-bottom: 12px; border-radius: 12px; font-size: 14px; font-weight: 700; text-decoration: none; background: #6366f1; color: #ffffff; border: 1px solid #6366f1; box-shadow: 0 4px 14px rgba(99,102,241,0.35); white-space: nowrap;">
-      <span>💻 Open SQL Compiler</span>
-    </a>
-    <a href="/portal/daily-tasks/" class="hub-btn hub-btn-secondary" style="display: inline-flex; align-items: center; gap: 10px; padding: 11px 22px; margin-right: 18px; margin-bottom: 12px; border-radius: 12px; font-size: 14px; font-weight: 700; text-decoration: none; background: #111d2e; color: #f1f5f9; border: 1px solid #283e58; box-shadow: 0 4px 12px rgba(0,0,0,0.25); white-space: nowrap;">
-      <span>📋 Daily Tasks</span>
-    </a>
-    <a href="/portal/tests/" class="hub-btn hub-btn-secondary" style="display: inline-flex; align-items: center; gap: 10px; padding: 11px 22px; margin-right: 18px; margin-bottom: 12px; border-radius: 12px; font-size: 14px; font-weight: 700; text-decoration: none; background: #111d2e; color: #f1f5f9; border: 1px solid #283e58; box-shadow: 0 4px 12px rgba(0,0,0,0.25); white-space: nowrap;">
-      <span>🎯 Tests</span>
-    </a>
-  </div>
-</div>
-
-<section class="metric-grid modern-metrics" aria-label="Learning overview">
-  <article class="metric-card card-classes"><span class="metric-icon mint">📚</span><div><p>Enrolled Classes</p><strong>{{ enrollments|length }}</strong></div><small>active courses</small></article>
-  <article class="metric-card card-assignments"><span class="metric-icon blue">📋</span><div><p>Daily Tasks</p><strong>{{ assignment_count }}</strong></div><small>published questions</small></article>
-  <article class="metric-card card-tests"><span class="metric-icon violet">🎯</span><div><p>Class Tests</p><strong>{{ test_count }}</strong></div><small>available to attempt</small></article>
-  <article class="metric-card card-revisions"><span class="metric-icon amber">🔄</span><div><p>Needs Revision</p><strong>{{ revision_count }}</strong></div><small>tasks to retry</small></article>
+<section class="metric-grid modern-metrics" aria-label="Learning overview" style="margin-top: 10px;">
+  <a class="metric-card card-classes card-interactive" href="#courses" aria-label="View enrolled classes" style="display: flex; text-decoration: none; color: inherit; cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;">
+    <span class="metric-icon mint" style="font-size: 22px;" aria-hidden="true"><svg class="workspace-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18M9 9v11"></path></svg></span>
+    <div><p>Enrolled Classes</p><strong>{{ enrollments|length }}</strong></div>
+    <small>active courses &rarr;</small>
+  </a>
+  <a class="metric-card card-assignments {% if assignment_count > 0 %}card-interactive has-items{% else %}card-empty{% endif %}" href="/portal/daily-tasks/" aria-label="View daily tasks" style="display: flex; text-decoration: none; color: inherit; cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;">
+    <span class="metric-icon blue" style="font-size: 22px;" aria-hidden="true"><svg class="workspace-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 6v6l4 2"></path></svg></span>
+    <div><p>Daily Tasks</p><strong>{{ assignment_count }}</strong></div>
+    <small>{% if assignment_count > 0 %}view tasks &rarr;{% else %}published questions{% endif %}</small>
+  </a>
+  <a class="metric-card card-tests {% if test_count > 0 %}card-interactive has-items{% else %}card-empty{% endif %}" href="/portal/tests/" aria-label="View class tests" style="display: flex; text-decoration: none; color: inherit; cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;">
+    <span class="metric-icon violet" style="font-size: 22px;" aria-hidden="true"><svg class="workspace-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 7h8M8 11h8m-8 4 2 2 4-4"></path></svg></span>
+    <div><p>Class Tests</p><strong>{{ test_count }}</strong></div>
+    <small>{% if test_count > 0 %}start test &rarr;{% else %}available to attempt{% endif %}</small>
+  </a>
+  <a class="metric-card card-revisions card-interactive" href="/portal/daily-tasks/#work" aria-label="View tasks needing revision" style="display: flex; text-decoration: none; color: inherit; cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;">
+    <span class="metric-icon amber" style="font-size: 22px;" aria-hidden="true"><svg class="workspace-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+    <div><p>Needs Revision</p><strong>{{ revision_count }}</strong></div>
+    <small>{% if revision_count > 0 %}retry answers &rarr;{% else %}tasks to retry{% endif %}</small>
+  </a>
 </section>
-<section class="content-card student-project-check-card"><div><h2>Project/Lab File Check</h2><p>Run your SQL project one statement at a time in the sandbox and stop at the first error.</p></div><a class="ui-primary-action" href="/portal/student/project-check/">Open Project/Lab File Check</a></section>
+
+
+<section class="content-card student-work-overview"><div class="section-heading"><div><p class="section-kicker">ALL CLASSES</p><h2>Upcoming, overdue and submitted work</h2></div><a class="ui-secondary-action" href="/portal/classwork/">Open classwork</a></div>{% if classwork_overview %}<div class="student-work-list">{% for item in classwork_overview %}<a href="{{ item.url }}" class="student-work-row"><span class="student-work-kind">{{ item.kind }}</span><strong>{{ item.title }}</strong><span>{{ item.class }}</span><time>{% if item.due %}{{ item.due|date:"M j, Y · g:i A" }}{% else %}No due date{% endif %}</time><span class="student-work-state state-{{ item.state|slugify }}">{{ item.state }}</span></a>{% endfor %}</div>{% else %}<p class="muted-note">No upcoming classwork is assigned.</p>{% endif %}</section>
+<section class="content-card student-project-check-card"><div><h2>Project/Lab File</h2><p>Open files shared by your teachers or check your SQL project in the sandbox.</p></div><a class="ui-primary-action" href="/portal/project-lab-files/">Open Project/Lab File</a></section>
 <div class="dashboard-columns">
   <section class="content-card" id="courses"><div class="section-heading"><div><p class="section-kicker">YOUR LEARNING</p><h2>Classes and daily tasks</h2></div><span class="count-pill">{{ enrollments|length }} courses</span></div>
     {% if enrollments %}<div class="course-list">{% for enrollment in enrollments %}<a class="course-card" href="/portal/daily-tasks/?class={{ enrollment.class_section_id }}" aria-label="View tasks for {{ enrollment.class_section.course.name }}"><div class="course-card-top"><span class="course-avatar">{{ enrollment.class_section.course.code|slice:":1" }}</span><span class="course-code">{{ enrollment.class_section.course.code }}</span></div><strong>{{ enrollment.class_section.course.name }}</strong><span class="course-section">{{ enrollment.class_section.branch|default:enrollment.class_section.name }}{% if enrollment.class_section.semester %} · Semester {{ enrollment.class_section.semester }}{% endif %}{% if enrollment.class_section.section %} · Section {{ enrollment.class_section.section }}{% endif %}{% if enrollment.class_section.group %} · Group {{ enrollment.class_section.group }}{% endif %}</span><div class="course-footer"><span>Ready to practice</span><span class="course-arrow">→</span></div></a>{% endfor %}</div>
     {% else %}<div class="empty-state"><span>▦</span><strong>No courses assigned yet</strong><p>Once you are enrolled, your courses will appear here.</p></div>{% endif %}
     <div class="subsection-heading" id="work"><h3>Recent daily tasks</h3><span>{{ assignment_count }} available</span></div>
-    {% if assignments %}<div class="assignment-list">{% for assignment in assignments %}<a class="assignment-row" href="/portal/daily-tasks/?task={{ assignment.pk }}#daily-task-{{ assignment.pk }}"><span class="assignment-icon">⌘</span><div><strong>{{ assignment.title }}</strong><span>{{ assignment.class_section.course.name }}{% if assignment.due_at %} · Due {{ assignment.due_at|date:"M j, Y" }}{% else %} · No due date{% endif %}</span></div><span class="ui-status" data-state="{{ assignment.student_submission.review_state|default:'pending' }}">{{ assignment.student_submission.review_label|default:"Not submitted" }}</span><span class="assignment-arrow">→</span></a>{% endfor %}</div>
+    {% if assignments %}<div class="assignment-list">{% for assignment in assignments %}<a class="assignment-row" href="/portal/daily-tasks/?task={{ assignment.pk }}#daily-task-{{ assignment.pk }}"><span class="assignment-icon">⌘</span><div><strong>{{ assignment.assessment.title|default:assignment.title }}</strong><span>{{ assignment.class_section.course.name }}{% if assignment.dashboard_due %} · Due {{ assignment.dashboard_due|date:"M j, Y" }}{% else %} · No due date{% endif %}{% if assignment.dashboard_question_count > 1 %} · {{ assignment.dashboard_question_count }} questions{% endif %}</span></div><span class="ui-status" data-state="{{ assignment.dashboard_state|slugify }}">{{ assignment.dashboard_state }}</span><span class="assignment-arrow">→</span></a>{% endfor %}</div>
     {% else %}<p class="muted-note">No published assignments right now. Check back soon.</p>{% endif %}
   </section>
   <section class="content-card" id="announcements"><div class="section-heading"><div><p class="section-kicker">FROM YOUR TEACHERS</p><h2>Announcements</h2></div><span class="count-pill">Latest</span></div>
@@ -109,10 +133,11 @@
     <div class="subsection-heading" id="shared-code"><h3>Code shared by teachers</h3><span>{{ shared_code|length }} available</span></div>
     {% if shared_code %}<div class="shared-code-list">{% for item in shared_code %}<article class="shared-code-card"><div class="shared-code-heading"><div><strong>{{ item.title }}</strong><span>{{ item.get_editor_kind_display }} · {{ item.created_by.get_full_name|default:item.created_by.username }} · {{ item.created_at|date:"M j" }}</span></div><button class="dashboard-help-button" type="button" data-copy-shared-code>Copy code</button></div><details><summary>View code</summary><pre>{{ item.code }}</pre></details></article>{% endfor %}</div>
     {% else %}<p class="muted-note">Code shared for your class or lab will appear here.</p>{% endif %}
-    <div class="practice-card"><div class="practice-top"><span>SQL PRACTICE</span><span class="practice-status"><i></i> Workspace ready</span></div><h3>Small queries, big progress.</h3><p>Use your Oracle workspace to put new concepts into practice.</p><div class="practice-code"><span>01</span><code><b>SELECT</b> learning_progress</code></div><div class="practice-code"><span>02</span><code><b>FROM</b> your_next_step;</code></div><span class="practice-soon">Workspace access can be enabled by your administrator.</span></div>
+    <div class="practice-card"><div class="practice-top"><span>SQL PRACTICE</span><span class="practice-status"><i></i> Workspace ready</span></div><h3>Small queries, big progress.</h3><p>Use your Online Compiler to put new concepts into practice.</p><div class="practice-code"><span>01</span><code><b>SELECT</b> learning_progress</code></div><div class="practice-code"><span>02</span><code><b>FROM</b> your_next_step;</code></div><span class="practice-soon">Workspace access can be enabled by your administrator.</span></div>
   </section>
 </div>
 <style>
+.student-work-list{display:grid;gap:6px}.student-work-row{display:grid;grid-template-columns:110px minmax(140px,1fr) minmax(120px,1fr) minmax(145px,auto) 120px;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;color:var(--text);text-decoration:none}.student-work-row:hover{border-color:var(--accent-strong);background:var(--surface-2)}.student-work-kind,.student-work-row time{color:var(--muted);font-size:12px}.student-work-state{font-size:12px;font-weight:600}.state-overdue,.state-needs-revision{color:var(--status-error)}.state-submitted,.state-graded{color:var(--status-success)}@media(max-width:850px){.student-work-row{grid-template-columns:1fr auto}.student-work-kind,.student-work-row time{grid-column:1}.student-work-row strong,.student-work-row>span:last-child{grid-column:2;grid-row:1}}
   .shared-code-list{display:grid;gap:8px}.shared-code-card{padding:10px;border:1px solid var(--border,#2a3d56);border-radius:9px;background:var(--surface);color:var(--text)}
   .shared-code-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.shared-code-heading>div{display:grid;gap:3px}.shared-code-heading strong{font-size:12px}.shared-code-heading span{color:var(--muted,#91a3bd);font-size:10px}.shared-code-heading button{font-size:10px;padding:7px 10px}
   .shared-code-card details{margin-top:8px}.shared-code-card summary{cursor:pointer;color:var(--accent-strong);font-size:10px}.shared-code-card pre{max-height:280px;overflow:auto;padding:10px;border-radius:7px;background:var(--surface-2);color:var(--text);font:11px/1.55 "Cascadia Code",Consolas,monospace;white-space:pre-wrap}
@@ -127,7 +152,7 @@
     margin-bottom: 20px;
     padding: 24px;
     border-radius: 16px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--accent-strong) 14%, var(--surface)) 0%, var(--surface-2) 100%);
+    background: var(--surface, #0c1727);
     border: 1px solid color-mix(in srgb, var(--accent-strong) 25%, var(--border));
     box-shadow: 0 8px 24px color-mix(in srgb, var(--text) 5%, transparent);
   }
@@ -225,38 +250,7 @@
 
 
 
-<style id="quickFix">
-  .welcome-hub-title, .welcome-hub-pill, .dashboard-welcome-hub h2, .dashboard-welcome-hub p { display: none !important; }
-  .dashboard-welcome-hub { background: transparent !important; border: none !important; padding: 0 !important; margin: 8px 0 !important; }
-  .teacher-quick-actions, .student-quick-actions, .welcome-hub-actions { display: flex !important; gap: 16px !important; flex-wrap: wrap !important; margin: 12px 0 24px !important; }
-  .teacher-action-chip, .student-action-chip, .hub-btn {
-    display: inline-flex !important; align-items: center !important; gap: 10px !important;
-    padding: 11px 20px !important; margin-right: 14px !important; margin-bottom: 12px !important;
-    border-radius: 12px !important; font-size: 13.5px !important; font-weight: 700 !important;
-    text-decoration: none !important; background: #111d2e !important; color: #f1f5f9 !important;
-    border: 1px solid #283e58 !important; box-shadow: 0 4px 12px rgba(0,0,0,0.25) !important;
-    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
-    white-space: nowrap !important;
-  }
-  .teacher-action-chip:hover, .student-action-chip:hover, .hub-btn:hover {
-    transform: translateY(-2px) !important; border-color: #38bdf8 !important;
-    box-shadow: 0 6px 18px rgba(56, 189, 248, 0.3) !important; color: #ffffff !important; text-decoration: none !important;
-  }
-  .teacher-action-chip.chip-primary, .student-action-chip.chip-primary, .hub-btn-primary {
-    background: #6366f1 !important; color: #ffffff !important; border-color: #6366f1 !important;
-    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4) !important;
-  }
-  .chip-icon, .hub-btn span { text-decoration: none !important; }
-  .terminal-input-wrap { padding: 0 !important; font-size: var(--sqlcl-font-size, 14px) !important; }
-  #terminalInputHighlight, #terminalInput {
-    box-sizing: border-box !important; margin: 0 !important; padding: 10px 14px !important;
-    border: none !important; outline: none !important; font-family: Consolas, monospace !important;
-    font-size: var(--sqlcl-font-size, 14px) !important; font-weight: 400 !important; line-height: 1.4 !important;
-    letter-spacing: 0px !important; tab-size: 4 !important; white-space: pre-wrap !important;
-  }
-  #terminalInputHighlight * { font-family: inherit !important; font-weight: 400 !important; }
-  #terminalInput { position: relative !important; z-index: 2 !important; background: transparent !important; color: transparent !important; caret-color: #38bdf8 !important; }
-</style>
+
 <script id="terminalCursorSync">
   (function() {
     function sync() {

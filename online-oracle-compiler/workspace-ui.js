@@ -22,7 +22,7 @@
     root.querySelectorAll('.metric-icon').forEach(node => {
       const label=node.closest('.metric-card')?.textContent.toLowerCase() || '';
       node.dataset.icon=label.includes('student')?'users':label.includes('test')?'test':label.includes('review')||label.includes('revision')?'review':label.includes('assignment')?'tasks':'classes';
-      node.textContent='';
+      if (!node.querySelector(':scope > .workspace-icon')) node.textContent='';
     });
     root.querySelectorAll('[data-icon]').forEach(node => {
       if (node.querySelector(':scope > .workspace-icon')) return;
@@ -51,13 +51,40 @@
   document.addEventListener('focusin', event => {
     if (document.body.classList.contains('navigation-open') && !event.target.closest('.sidebar,[data-workspace-menu]')) closeNavigation();
   });
+  // Action feedback takes priority over restoring a saved card position.
+  const actionMessageSelector = '[data-portal-action-message], .assessment-notice, .test-message, .daily-message[role="status"], .form-status[role="status"], .academic-error[role="status"], .classwork-notice[role="status"], .announcement-form-status[role="alert"], .remote-share-status.error[role="alert"]';
+  const announcedMessages = new WeakMap();
+  function focusActionMessage() {
+    for (const message of document.querySelectorAll(actionMessageSelector)) {
+      const text = message.textContent.trim();
+      if (!text || !message.getClientRects().length || message.closest('[hidden]') || getComputedStyle(message).visibility === 'hidden' || announcedMessages.get(message) === text) continue;
+      announcedMessages.set(message, text);
+      message.classList.add('portal-action-message');
+      message.setAttribute('tabindex', '-1');
+      if (!message.hasAttribute('role')) message.setAttribute('role', 'status');
+      for (let parent = message.parentElement; parent; parent = parent.parentElement) {
+        if (parent.tagName === 'DETAILS') parent.open = true;
+      }
+      message.focus({preventScroll:true});
+      message.scrollIntoView({block:'center', behavior:'instant'});
+      return true;
+    }
+    return false;
+  }
+  let messageFocusScheduled = false;
+  new MutationObserver(() => {
+    if (messageFocusScheduled) return;
+    messageFocusScheduled = true;
+    requestAnimationFrame(() => { messageFocusScheduled = false; focusActionMessage(); });
+  }).observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['hidden']});
+  window.addEventListener('pageshow', () => requestAnimationFrame(focusActionMessage));
   function revealAnchor() {
     let id;
     try { id=decodeURIComponent(location.hash.slice(1)); } catch { return; }
     if (!id) return;
     const target=document.getElementById(id);
     for (let node=target;node;node=node.parentElement) if (node.tagName==='DETAILS') node.open=true;
-    if (target) requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
+    requestAnimationFrame(()=>{ if (!focusActionMessage() && target) target.scrollIntoView({block:'start'}); });
   }
   window.addEventListener('hashchange',revealAnchor); revealAnchor();
 

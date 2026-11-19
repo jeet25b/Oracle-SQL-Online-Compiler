@@ -82,11 +82,11 @@ class DailyTasksTests(TestCase):
         data = {"class_sections": [self.section.pk], "title": "Practice", "late_policy": "allow", "published": "on"}
         response = self.client.post("/portal/daily-tasks/", {**data, "question_file": SimpleUploadedFile("questions.txt", b"Select all employees\nCount departments")})
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Save drafts to library")
+        self.assertContains(response, "Save task to library")
         self.assertEqual(Assignment.objects.count(), 0)
         response = self.client.post("/portal/daily-tasks/", {**data, "class_sections": [self.other.pk], "instructions": "Question"})
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Save drafts to library")
+        self.assertContains(response, "Save task to library")
         self.assertEqual(Assignment.objects.count(), 0)
 
     def test_student_sees_only_enrolled_enabled_tasks_and_can_retry(self):
@@ -124,7 +124,7 @@ class DailyTasksTests(TestCase):
         self.client.post("/portal/daily-tasks/", data)
         task.refresh_from_db()
         self.assertTrue(task.published)
-        self.assertContains(self.client.get("/portal/daily-tasks/"), "Disable question")
+        self.assertContains(self.client.get("/portal/daily-tasks/?view=tasks"), "Disable question")
 
     def test_login_and_csrf_are_required(self):
         self.assertEqual(self.client.get("/portal/daily-tasks/").status_code, 302)
@@ -180,7 +180,7 @@ class DailyTasksTests(TestCase):
         submission.refresh_from_db()
         self.assertTrue(submission.is_correct)
         self.login_student()
-        self.assertContains(self.client.get("/portal/daily-tasks/"), "Further attempts locked")
+        self.assertContains(self.client.get("/portal/daily-tasks/"), "Completed")
         self.post_history_answer(task, "Forbidden retry")
         submission.refresh_from_db()
         self.assertEqual(submission.answer, "Second")
@@ -261,7 +261,7 @@ class DailyTasksTests(TestCase):
     def test_history_picker_renders_only_for_unlocked_students(self):
         task = Assignment.objects.create(class_section=self.section, created_by=self.teacher, title="History", published=True)
         self.login_student()
-        self.assertContains(self.client.get("/portal/daily-tasks/"), "Use latest successful SQL")
+        self.assertContains(self.client.get("/portal/daily-tasks/"), "Solve in SQL Sandbox")
         Submission.objects.create(assignment=task, student=self.student, is_correct=True)
         self.assertNotContains(self.client.get("/portal/daily-tasks/"), 'type="button" data-use-latest')
         self.client.force_login(self.teacher)

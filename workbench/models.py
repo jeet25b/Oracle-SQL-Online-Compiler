@@ -473,7 +473,7 @@ class Assignment(models.Model):
     class GradingMode(models.TextChoices):
         MANUAL = "manual", "Teacher review"
         SQL_MATCH = "sql_match", "Match SQL statement"
-        RESULT_MATCH = "result_match", "Compare query results (SELECT)"
+        RESULT_MATCH = "result_match", "Compare execution results (all SQL)"
 
     enabled_at = models.DateTimeField(null=True, blank=True)
     class_section = models.ForeignKey(ClassSection, on_delete=models.CASCADE, related_name="assignments")
@@ -482,8 +482,13 @@ class Assignment(models.Model):
     instructions = models.TextField(blank=True)
     general_instructions = models.TextField(blank=True)
     due_at = models.DateTimeField(null=True, blank=True)
+    late_until = models.DateTimeField(null=True, blank=True, help_text="Final cutoff for late submissions.")
+    duration_minutes = models.PositiveIntegerField(null=True, blank=True, help_text="Optional per-student time limit.")
     max_score = models.DecimalField(max_digits=7, decimal_places=2, default=100)
-    grading_mode = models.CharField(max_length=16, choices=GradingMode.choices, default=GradingMode.MANUAL)
+    grading_mode = models.CharField(max_length=16, choices=GradingMode.choices, default=GradingMode.RESULT_MATCH)
+    allow_save_answer = models.BooleanField(default=True)
+    allow_submit = models.BooleanField(default=True)
+    allow_unexecuted_statements = models.BooleanField(default=True)
     expected_sql = models.TextField(blank=True)
     published = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
@@ -505,10 +510,11 @@ class SQLTest(models.Model):
         ANYTIME = "anytime", "Anytime"
         DAILY = "daily", "Daily"
         WEEKLY = "weekly", "Weekly"
+        LAB_TIME = "lab_time", "Lab time"
     class GradingMode(models.TextChoices):
         MANUAL = "manual", "Teacher review"
         SQL_MATCH = "sql_match", "Match SQL statement"
-        RESULT_MATCH = "result_match", "Compare query results (SELECT)"
+        RESULT_MATCH = "result_match", "Compare execution results (all SQL)"
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="tests")
     created_by = models.ForeignKey(PortalUser, on_delete=models.PROTECT)
     class_section = models.ForeignKey(ClassSection, on_delete=models.CASCADE, related_name="sql_tests", null=True, blank=True)
@@ -518,6 +524,7 @@ class SQLTest(models.Model):
     sample_schema = models.TextField(blank=True)
     starts_at = models.DateTimeField(null=True, blank=True)
     ends_at = models.DateTimeField(null=True, blank=True)
+    late_until = models.DateTimeField(null=True, blank=True, help_text="Final cutoff for late submissions.")
     duration_minutes = models.PositiveIntegerField(default=60)
     total_marks = models.DecimalField(max_digits=7, decimal_places=2, default=0)
     published = models.BooleanField(default=False)
@@ -525,11 +532,15 @@ class SQLTest(models.Model):
     schedule_start_time = models.TimeField(null=True, blank=True)
     schedule_end_time = models.TimeField(null=True, blank=True)
     schedule_weekdays = models.JSONField(default=list, blank=True)
-    grading_mode = models.CharField(max_length=16, choices=GradingMode.choices, default=GradingMode.MANUAL)
+    grading_mode = models.CharField(max_length=16, choices=GradingMode.choices, default=GradingMode.RESULT_MATCH)
+    allow_save_answer = models.BooleanField(default=True)
+    allow_submit = models.BooleanField(default=True)
+    allow_unexecuted_statements = models.BooleanField(default=True)
     allow_typed_answer = models.BooleanField(default=False)
     email_results_on_submit = models.BooleanField(default=False, help_text="Automatically email result scorecard to student on submission.")
 
 class TestAttempt(models.Model):
+    result_published_at = models.DateTimeField(null=True, blank=True)
     test = models.ForeignKey(SQLTest, on_delete=models.CASCADE, related_name="attempts")
     student = models.ForeignKey(PortalUser, on_delete=models.CASCADE, related_name="test_attempts")
     started_at = models.DateTimeField(default=timezone.now)
@@ -553,6 +564,10 @@ class SQLTestQuestion(models.Model):
         ordering = ("position", "id")
 
 class TestAnswer(models.Model):
+    objection = models.TextField(blank=True)
+    objection_at = models.DateTimeField(null=True, blank=True)
+    objection_reply = models.TextField(blank=True)
+    objection_reviewed_at = models.DateTimeField(null=True, blank=True)
     attempt = models.ForeignKey(TestAttempt, on_delete=models.CASCADE, related_name="answers")
     question = models.ForeignKey(SQLTestQuestion, on_delete=models.CASCADE, related_name="answers")
     answer = models.TextField(blank=True)
@@ -602,13 +617,130 @@ class Submission(models.Model):
 
     class Meta: unique_together = [("assignment", "student")]
 
+class DailyTaskAnswerDraft(models.Model):
+    """Saved daily-task progress, including whether its SQL was executed."""
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="answer_drafts")
+    student = models.ForeignKey(PortalUser, on_delete=models.CASCADE, related_name="daily_task_answer_drafts")
+    answer = models.TextField(blank=True)
+    is_executed = models.BooleanField(default=True, help_text="Whether this answer was successfully executed in the assessment sandbox.")
+    started_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = [("assignment", "student")]
+
 class StudyMaterial(models.Model):
-    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="materials")
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="materials", null=True, blank=True)
+    class_section = models.ForeignKey(ClassSection, on_delete=models.CASCADE, related_name="study_materials", null=True, blank=True)
     uploaded_by = models.ForeignKey(PortalUser, on_delete=models.PROTECT)
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
+    topic = models.CharField(max_length=120, blank=True)
     file = models.FileField(upload_to="study-materials/%Y/%m/")
     created_at = models.DateTimeField(default=timezone.now)
+    published = models.BooleanField(default=True)
+
+
+class ClassworkItem(models.Model):
+    class Kind(models.TextChoices):
+        MATERIAL = "material", "Material"
+        ASSIGNMENT = "assignment", "Assignment"
+        QUIZ = "quiz", "Quiz"
+
+    class_section = models.ForeignKey(ClassSection, on_delete=models.CASCADE, related_name="classwork_items")
+    created_by = models.ForeignKey(PortalUser, on_delete=models.PROTECT, related_name="classwork_items")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    title = models.CharField(max_length=200)
+    topic = models.CharField(max_length=120, blank=True, db_index=True)
+    instructions = models.TextField(blank=True)
+    attachment = models.FileField(upload_to="classwork/%Y/%m/", blank=True)
+    questions = models.JSONField(default=list, blank=True, help_text="Quiz question definitions and answer keys.")
+    max_score = models.DecimalField(max_digits=7, decimal_places=2, default=100)
+    opens_at = models.DateTimeField(null=True, blank=True)
+    due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    published = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("due_at", "-created_at", "-pk")
+
+    def __str__(self):
+        return f"{self.get_kind_display()} · {self.title}"
+
+
+class ClassworkSubmission(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SUBMITTED = "submitted", "Submitted"
+        GRADED = "graded", "Graded"
+        REVISION = "revision", "Needs revision"
+
+    item = models.ForeignKey(ClassworkItem, on_delete=models.CASCADE, related_name="submissions")
+    student = models.ForeignKey(PortalUser, on_delete=models.CASCADE, related_name="classwork_submissions")
+    response = models.TextField(blank=True)
+    answers = models.JSONField(default=dict, blank=True)
+    attachment = models.FileField(upload_to="classwork-submissions/%Y/%m/", blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    score = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    feedback = models.TextField(blank=True)
+    is_late = models.BooleanField(default=False)
+    started_at = models.DateTimeField(default=timezone.now)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-submitted_at", "-pk")
+        constraints = [models.UniqueConstraint(fields=("item", "student"), name="classwork_one_submission")]
+
+
+class ClassworkComment(models.Model):
+    classwork_item = models.ForeignKey(ClassworkItem, on_delete=models.CASCADE, related_name="comments", null=True, blank=True)
+    daily_assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="classwork_comments", null=True, blank=True)
+    sql_test = models.ForeignKey(SQLTest, on_delete=models.CASCADE, related_name="classwork_comments", null=True, blank=True)
+    project_lab_file = models.ForeignKey("ProjectLabFile", on_delete=models.CASCADE, related_name="comments", null=True, blank=True)
+    author = models.ForeignKey(PortalUser, on_delete=models.CASCADE, related_name="classwork_comments")
+    parent = models.ForeignKey("self", on_delete=models.CASCADE, null=True, blank=True, related_name="replies")
+    body = models.TextField(max_length=5000)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    edited_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        constraints = [models.CheckConstraint(
+            condition=(
+                models.Q(classwork_item__isnull=False, daily_assignment__isnull=True, sql_test__isnull=True, project_lab_file__isnull=True)
+                | models.Q(classwork_item__isnull=True, daily_assignment__isnull=False, sql_test__isnull=True, project_lab_file__isnull=True)
+                | models.Q(classwork_item__isnull=True, daily_assignment__isnull=True, sql_test__isnull=False, project_lab_file__isnull=True)
+                | models.Q(classwork_item__isnull=True, daily_assignment__isnull=True, sql_test__isnull=True, project_lab_file__isnull=False)
+            ), name="classwork_comment_one_target")
+        ]
+
+
+class PortalNotification(models.Model):
+    recipient = models.ForeignKey(PortalUser, on_delete=models.CASCADE, related_name="notifications")
+    actor = models.ForeignKey(PortalUser, on_delete=models.SET_NULL, null=True, blank=True, related_name="sent_notifications")
+    kind = models.CharField(max_length=24, db_index=True)
+    title = models.CharField(max_length=180)
+    message = models.CharField(max_length=500, blank=True)
+    target_url = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+
+
+class FeedbackMacro(models.Model):
+    teacher = models.ForeignKey(PortalUser, on_delete=models.CASCADE, related_name="feedback_macros")
+    title = models.CharField(max_length=100)
+    body = models.TextField(max_length=4000)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ("title", "pk")
+        constraints = [models.UniqueConstraint(fields=("teacher", "title"), name="teacher_feedback_macro_title")]
 
 class Announcement(models.Model):
     class_section = models.ForeignKey(ClassSection, on_delete=models.CASCADE, related_name="announcements", null=True, blank=True)
@@ -1103,6 +1235,28 @@ class ProjectRunnerConfiguration(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class ProjectLabFile(models.Model):
+    """A teacher-provided project/lab resource shared with one or more classes."""
+    title = models.CharField(max_length=180)
+    description = models.TextField(blank=True)
+    class_section = models.ForeignKey(ClassSection, on_delete=models.CASCADE, related_name="project_lab_files")
+    shared_classes = models.ManyToManyField(ClassSection, related_name="shared_project_lab_files", blank=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="shared_project_lab_files")
+    file = models.FileField(upload_to="project_lab_files/%Y/%m/")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+
+    @property
+    def filename(self):
+        from pathlib import PurePosixPath
+        return PurePosixPath(self.file.name).name
+
+    def __str__(self):
+        return f"{self.title} · {self.class_section}"
+
+
 class ProjectExecution(models.Model):
     """Resumable, statement-by-statement execution in a DBA-provided sandbox."""
     class Status(models.TextChoices):
@@ -1137,3 +1291,40 @@ class ProjectExecution(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class TestReevaluationJob(models.Model):
+    submission = models.ForeignKey(Submission, on_delete=models.CASCADE, null=True, blank=True, related_name="grading_jobs")
+    lease_token = models.CharField(max_length=40, blank=True)
+    lease_until = models.DateTimeField(null=True, blank=True)
+    completed_units = models.PositiveIntegerField(default=0)
+    total_units = models.PositiveIntegerField(default=0)
+    retries = models.PositiveSmallIntegerField(default=0)
+    test = models.ForeignKey(SQLTest, on_delete=models.CASCADE, null=True, blank=True, related_name="reevaluation_jobs")
+    requested_by = models.ForeignKey(PortalUser, on_delete=models.CASCADE)
+    scope = models.CharField(max_length=16)
+    status = models.CharField(max_length=16, default="queued")
+    snapshot = models.JSONField(default=dict)
+    results = models.JSONField(default=dict)
+    error = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    applied_at = models.DateTimeField(null=True, blank=True)
+
+
+
+def project_submission_storage():
+    import os
+    from django.conf import settings
+    from django.core.files.storage import FileSystemStorage
+
+    return FileSystemStorage(location=os.environ.get('PROJECT_SUBMISSION_ROOT') or settings.BASE_DIR / 'private_uploads' / 'file-checks')
+
+
+class ProjectLabSubmission(models.Model):
+    student = models.ForeignKey(PortalUser, on_delete=models.PROTECT)
+    class_section = models.ForeignKey(ClassSection, on_delete=models.PROTECT)
+    enrollment_number = models.CharField(max_length=32)
+    document = models.FileField(storage=project_submission_storage, max_length=255)
+    code = models.FileField(storage=project_submission_storage, max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)

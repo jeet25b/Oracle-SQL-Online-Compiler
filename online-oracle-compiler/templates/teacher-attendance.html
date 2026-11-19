@@ -15,6 +15,10 @@
   <button class="dashboard-help-button" type="button" id="attendanceRefresh">↻ Refresh</button>
   <button class="dashboard-help-button" type="button" id="attendanceExport">↓ Export CSV</button>
 </section>
+<section class="content-card class-attendance-board" aria-label="Class-wise attendance">
+  <div class="section-heading"><div><p class="section-kicker">CLASS ATTENDANCE</p><h2>Class-wise attendance register</h2><p class="activity-footnote">Select a class to view its student attendance. Subjects and assigned faculty are shown together for quick classroom review.</p></div><span class="count-pill">{{ attendance_classes|length }} classes</span></div>
+  <div class="class-attendance-grid">{% for class_section in attendance_classes %}<article class="class-attendance-card"><div class="class-attendance-title"><div><strong>{{ class_section.course.code|default:class_section.course.name }}</strong><h3>{{ class_section.name }}{% if class_section.section %} · Section {{ class_section.section }}{% endif %}</h3><small>{{ class_section.course.name }}{% if class_section.branch %} · {{ class_section.branch }}{% endif %}</small></div><button type="button" class="dashboard-help-button class-attendance-open" data-class-id="{{ class_section.id }}">Open register</button></div><div class="class-attendance-subjects">{% for assignment in attendance_assignments %}{% if assignment.class_section_id == class_section.id %}<span>{{ assignment.class_subject.subject.name|default:assignment.subject|default:"General" }} · {{ assignment.teacher.get_full_name|default:assignment.teacher.username }}</span>{% endif %}{% empty %}<span>No subject allocation</span>{% endfor %}</div></article>{% empty %}<p class="activity-empty">No classes assigned yet.</p>{% endfor %}</div>
+</section>
 <section class="content-card attendance-report-card">
   <h2>Student daily session allowance</h2>
   <p class="activity-footnote">Default: 120 minutes per day, counting logged-in time. Inactive students must sign in again after 30 minutes. Select a class above to manage its allowance. Resets restore today's full allowance for the selected students.</p>
@@ -31,6 +35,7 @@
   <p class="activity-updated" id="attendanceUpdated">Attendance records are stored from student portal sessions.</p>
 </section>
 <script src="/portal/assets/teacher-attendance.js?v=20261028-search-suggestions" defer></script>
+<script>document.addEventListener('click',function(event){const button=event.target.closest('.class-attendance-open');if(!button)return;const select=document.getElementById('attendanceClass');if(select){select.value=button.dataset.classId;select.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('.attendance-report-card')?.scrollIntoView({behavior:'smooth',block:'start'});}});</script>
 <style>
   .dashboard-content>.activity-toolbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:end;gap:12px;margin-bottom:0}
   .dashboard-content>.activity-toolbar> :nth-child(5){grid-column:5}
@@ -68,6 +73,7 @@
   .attendance-report-card .activity-table{min-width:900px}
   .attendance-report-card .activity-table thead{position:sticky;top:0;z-index:2}
   .attendance-report-card .activity-table th{background:var(--surface-2)}
+  .class-attendance-board{display:flex;flex-direction:column;gap:16px}.class-attendance-board .section-heading{margin:0}.class-attendance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.class-attendance-card{border:1px solid var(--line);border-radius:12px;padding:15px;background:var(--surface-2);display:grid;gap:13px}.class-attendance-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.class-attendance-title strong{color:var(--accent-strong);font-size:11px;letter-spacing:.08em}.class-attendance-title h3{margin:3px 0;font-size:16px}.class-attendance-title small{color:var(--muted);font-size:11px}.class-attendance-open{white-space:nowrap;font-size:11px}.class-attendance-subjects{display:flex;flex-wrap:wrap;gap:6px}.class-attendance-subjects span{padding:6px 8px;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:11px}
   .attendance-student-row{cursor:pointer}
   .attendance-student-row:hover{background:var(--surface-2)}
   .attendance-expanded-row td{padding:0!important;background:var(--surface-2)}

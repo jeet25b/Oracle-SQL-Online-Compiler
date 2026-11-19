@@ -6,13 +6,13 @@
   <title>{% block page_title %}Dashboard{% endblock %} · Online Oracle Compiler</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/portal/assets/styles.css"><link rel="stylesheet" href="/portal/assets/dashboard.css?v=20261028-theme-safe-controls"><link rel="stylesheet" href="/portal/assets/palette.css"><link rel="stylesheet" href="/portal/assets/theme.css?v=20261030-contained-table-scroll"><link rel="stylesheet" href="/portal/assets/portal-3d.css?v=20261031-professional-3"><link rel="stylesheet" href="/portal/assets/theme-controls.css?v=20261031-professional-3">
-  <script src="/portal/assets/dashboard.js?v=20261031-professional-3" defer></script><script src="/portal/assets/palette.js" defer></script><script src="/portal/assets/theme.js?v=20261031-task-workflow" defer></script><script src="/portal/assets/theme-controls.js?v=20261031-professional-3" defer></script><script src="/portal/assets/search-suggestions.js?v=20261028-search-everywhere" defer></script>
+  <link rel="stylesheet" href="/portal/assets/styles.css?v=20261114-portal-medium-weight"><link rel="stylesheet" href="/portal/assets/dashboard.css?v=20261114-portal-medium-weight"><link rel="stylesheet" href="/portal/assets/palette.css"><link rel="stylesheet" href="/portal/assets/theme.css?v=20261114-portal-medium-weight"><link rel="stylesheet" href="/portal/assets/portal-3d.css?v=20261031-professional-3"><link rel="stylesheet" href="/portal/assets/theme-controls.css?v=20261114-portal-medium-weight">
+  <script src="/portal/assets/dashboard.js?v=20261031-professional-3" defer></script><script src="/portal/assets/palette.js" defer></script><script src="/portal/assets/theme.js?v=20261031-task-workflow" defer></script><script src="/portal/assets/theme-controls.js?v=20261031-professional-3" defer></script><script src="/portal/assets/search-suggestions.js?v=20261112-searchable-multi-class" defer></script><script src="/portal/assets/notifications.js?v=20261112-classwork" defer></script>
   <script src="/portal/assets/contact-verification.js?v=20261019-1" defer></script>
   <link rel="stylesheet" href="/portal/assets/setup-guide.css?v=20261030-no-overlap">
-  <script src="/portal/assets/setup-guide.js?v=20261101-no-connect-notice" defer></script>
-  <link rel="stylesheet" href="/portal/assets/workspace-ui.css?v=20261031-professional-3">
-  <script src="/portal/assets/workspace-ui.js?v=20261102-attendance-daily-scroll-fix-2" defer></script>
+  <script src="/portal/assets/setup-guide.js?v=20261114-student-help-shortcut" defer></script>
+  <link rel="stylesheet" href="/portal/assets/workspace-ui.css?v=20261114-action-message-focus">
+  <script src="/portal/assets/workspace-ui.js?v=20261114-action-message-focus" defer></script>
 
 <style>
   .sidebar-user-card {
@@ -85,38 +85,7 @@
 </style>
 
 
-<style id="quickFix">
-  .welcome-hub-title, .welcome-hub-pill, .dashboard-welcome-hub h2, .dashboard-welcome-hub p { display: none !important; }
-  .dashboard-welcome-hub { background: transparent !important; border: none !important; padding: 0 !important; margin: 8px 0 !important; }
-  .teacher-quick-actions, .student-quick-actions, .welcome-hub-actions { display: flex !important; gap: 16px !important; flex-wrap: wrap !important; margin: 12px 0 24px !important; }
-  .teacher-action-chip, .student-action-chip, .hub-btn {
-    display: inline-flex !important; align-items: center !important; gap: 10px !important;
-    padding: 11px 20px !important; margin-right: 14px !important; margin-bottom: 12px !important;
-    border-radius: 12px !important; font-size: 13.5px !important; font-weight: 700 !important;
-    text-decoration: none !important; background: #111d2e !important; color: #f1f5f9 !important;
-    border: 1px solid #283e58 !important; box-shadow: 0 4px 12px rgba(0,0,0,0.25) !important;
-    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
-    white-space: nowrap !important;
-  }
-  .teacher-action-chip:hover, .student-action-chip:hover, .hub-btn:hover {
-    transform: translateY(-2px) !important; border-color: #38bdf8 !important;
-    box-shadow: 0 6px 18px rgba(56, 189, 248, 0.3) !important; color: #ffffff !important; text-decoration: none !important;
-  }
-  .teacher-action-chip.chip-primary, .student-action-chip.chip-primary, .hub-btn-primary {
-    background: #6366f1 !important; color: #ffffff !important; border-color: #6366f1 !important;
-    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4) !important;
-  }
-  .chip-icon, .hub-btn span { text-decoration: none !important; }
-  .terminal-input-wrap { padding: 0 !important; font-size: var(--sqlcl-font-size, 14px) !important; }
-  #terminalInputHighlight, #terminalInput {
-    box-sizing: border-box !important; margin: 0 !important; padding: 10px 14px !important;
-    border: none !important; outline: none !important; font-family: Consolas, monospace !important;
-    font-size: var(--sqlcl-font-size, 14px) !important; font-weight: 400 !important; line-height: 1.4 !important;
-    letter-spacing: 0px !important; tab-size: 4 !important; white-space: pre-wrap !important;
-  }
-  #terminalInputHighlight * { font-family: inherit !important; font-weight: 400 !important; }
-  #terminalInput { position: relative !important; z-index: 2 !important; background: transparent !important; color: transparent !important; caret-color: #38bdf8 !important; }
-</style>
+
 <script id="terminalCursorSync">
   (function() {
     function sync() {
@@ -139,6 +108,9 @@
 
 
 
+
+
+
 <style id="portalActionChipsStyle">
   .welcome-hub-title, .welcome-hub-pill, .dashboard-welcome-hub h2, .dashboard-welcome-hub p { display: none !important; }
   .dashboard-welcome-hub { background: transparent !important; border: none !important; padding: 0 !important; margin: 0 0 16px !important; box-shadow: none !important; }
@@ -152,7 +124,8 @@
     padding: 0 !important;
   }
 
-  .student-action-chip, .teacher-action-chip, .hub-btn {
+  /* ALL BUTTONS 100% UNIFORM DARK STYLE (NO PURPLE) */
+  .student-action-chip, .teacher-action-chip, .hub-btn, .hub-btn-primary, .chip-primary {
     display: inline-flex !important;
     align-items: center !important;
     gap: 8px !important;
@@ -171,7 +144,8 @@
     cursor: pointer !important;
   }
 
-  .student-action-chip:hover, .teacher-action-chip:hover, .hub-btn:hover {
+  /* Uniform 3D Hover & Accent Glow */
+  .student-action-chip:hover, .teacher-action-chip:hover, .hub-btn:hover, .hub-btn-primary:hover, .chip-primary:hover {
     transform: translateY(-1px) !important;
     border-color: var(--accent-strong, #6366f1) !important;
     background-color: color-mix(in srgb, var(--accent-strong, #6366f1) 18%, var(--surface, #0c1727)) !important;
@@ -180,28 +154,16 @@
     text-decoration: none !important;
   }
 
-  .student-action-chip:focus-visible, .teacher-action-chip:focus-visible, .hub-btn:focus-visible {
+  .student-action-chip:focus-visible, .teacher-action-chip:focus-visible, .hub-btn:focus-visible, .hub-btn-primary:focus-visible, .chip-primary:focus-visible {
     outline: 2px solid var(--accent-strong, #6366f1) !important;
     outline-offset: 2px !important;
-  }
-
-  .student-action-chip.chip-primary, .teacher-action-chip.chip-primary, .hub-btn-primary {
-    background: linear-gradient(135deg, var(--accent, #6366f1), var(--accent-strong, #4f46e5)) !important;
-    color: #ffffff !important;
-    border: 1px solid var(--accent-strong, #4f46e5) !important;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent-strong, #6366f1) 25%, transparent) !important;
-  }
-
-  .student-action-chip.chip-primary:hover, .teacher-action-chip.chip-primary:hover, .hub-btn-primary:hover {
-    filter: brightness(1.1) !important;
-    transform: translateY(-1px) !important;
-    box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-strong, #6366f1) 45%, transparent) !important;
-    color: #ffffff !important;
   }
 
   .chip-icon, .hub-btn span {
     text-decoration: none !important;
   }
+  /* Dashboard metric icons must remain visible after theme/webfont updates. */
+  .metric-icon { display: grid !important; place-items: center; visibility: visible !important; opacity: 1 !important; font-family: Arial, "Segoe UI Symbol", sans-serif !important; font-style: normal !important; font-weight: 700 !important; }
 </style>
 
 </head>
@@ -224,7 +186,7 @@
       </div>
     </aside>
     <main class="dashboard-main" id="overview">
-      <header class="dashboard-topbar"><button type="button" class="workspace-menu-button" data-workspace-menu aria-controls="workspaceNavigation" aria-expanded="false" data-icon="menu" aria-label="Open navigation"></button><div class="breadcrumb"><span>Workspace</span><b>/</b><strong>{% if portal_role == "ADMIN" %}Admin{% elif portal_role == "TEACHER" %}Teacher{% else %}Student{% endif %}</strong></div><div class="top-actions"><span class="online-indicator" data-state="connected"><i></i> Portal connected</span>
+      <header class="dashboard-topbar"><button type="button" class="workspace-menu-button" data-workspace-menu aria-controls="workspaceNavigation" aria-expanded="false" data-icon="menu" aria-label="Open navigation"></button><div class="breadcrumb"><span>Workspace</span><b>/</b><strong>{% if portal_role == "ADMIN" %}Admin{% elif portal_role == "TEACHER" %}Teacher{% else %}Student{% endif %}</strong></div><div class="top-actions"><span class="online-indicator" data-state="connected"><i></i> Portal connected</span><div class="notification-center" data-notification-center><button type="button" class="notification-toggle" data-notification-toggle aria-expanded="false" aria-controls="notificationMenu" data-csrf="{{ csrf_token }}"><span aria-hidden="true">♢</span> Notifications <span class="notification-count" data-notification-count hidden></span></button><div class="notification-menu" id="notificationMenu" data-notification-menu hidden><strong>Notifications</strong><div data-notification-list><p class="notification-empty">Loading…</p></div></div></div>
         <details class="palette-picker" data-palette-picker>
           <summary aria-label="Choose website accent color"><span class="palette-preview" aria-hidden="true"></span>Color</summary>
           <div class="palette-options" role="radiogroup" aria-label="Website accent color">

@@ -98,12 +98,16 @@ def timetable(request):
     if not can_manage_academics(request.user, "can_manage_timetable"):
         return HttpResponseForbidden("Timetable management requires administrator authorization.")
     classes = ordered_classes(managed_classes(request.user))
+    teachers = PortalUser.objects.filter(role=PortalUser.Role.TEACHER).order_by("first_name", "last_name", "username")
+    view_mode = request.GET.get("view", "class") if request.GET.get("view") in ("class", "teacher") else "class"
+    selected_teacher = teachers.filter(pk=request.GET.get("teacher") if request.GET.get("teacher", "").isdigit() else None).first()
     selected = request.GET.get("class", "")
     section = classes.filter(pk=selected if selected.isdigit() else None).first()
     if selected and not section: return HttpResponseForbidden("This class is outside your management scope.")
     entry_id = request.GET.get("edit", "")
     entries = TimetableEntry.objects.filter(allocation__class_section__in=classes).select_related("allocation__teacher", "allocation__class_subject__subject", "allocation__class_section__course")
     if section: entries = entries.filter(allocation__class_section=section)
+    if view_mode == "teacher" and selected_teacher: entries = entries.filter(allocation__teacher=selected_teacher)
     entry = entries.filter(pk=entry_id if entry_id.isdigit() else None).first()
     if entry_id and not entry: return HttpResponseForbidden("This timetable entry is outside your management scope.")
     if request.method == "POST" and request.POST.get("action") == "remove":
@@ -135,4 +139,15 @@ def timetable(request):
     except ValueError: day = timezone.localdate()
     entries = list(entries)
     agenda = [item for item in entries if item.is_active and occurs_on(item, day)]
-    return _render_dashboard("timetable.html", page_context(request, is_timetable_page=True, classes=classes, section=section, schedule_form=form, has_allocations=bool(form and form.has_allocations), editing=entry, entries=entries, agenda=agenda, agenda_date=day), request)
+    week_start = day - timedelta(days=day.weekday())
+    weekly_days = []
+    time_slots = sorted({(item.start_time, item.end_time) for item in entries if item.is_active})
+    for offset in range(7):
+        current = week_start + timedelta(days=offset)
+        weekly_days.append({
+            "date": current,
+            "label": current.strftime("%A"),
+            "entries": [item for item in entries if item.is_active and occurs_on(item, current)],
+            "cells": [[item for item in entries if item.is_active and occurs_on(item, current) and (item.start_time, item.end_time) == slot] for slot in time_slots],
+        })
+    return _render_dashboard("timetable.html", page_context(request, is_timetable_page=True, classes=classes, section=section, schedule_form=form, has_allocations=bool(form and form.has_allocations), editing=entry, entries=entries, agenda=agenda, agenda_date=day, week_start=week_start, week_end=week_start + timedelta(days=6), weekly_days=weekly_days, time_slots=time_slots, teachers=teachers, selected_teacher=selected_teacher, view_mode=view_mode), request)

@@ -150,7 +150,7 @@ def student_session_status(request):
 
 
 PROJECT_DIR = Path(settings.BASE_DIR) / "online-oracle-compiler"
-PORTAL_ASSETS = {"question-import.js","history-sql.js","history-sql.css","workspace-ui.css", "workspace-ui.js", "workspace-session-ui.js", "workspace-daily-task.js", "setup-guide.js", "setup-guide.css", "class-management.css","class-management.js","daily-tasks.js","student-session.js", "contact-verification.js", "compiler-activity-client.js", "workspace-core.js", "editor-assist.js", "login-autofill.js", "app.js", "styles.css", "dashboard.css", "dashboard.js", "teacher-activity.js", "teacher-attendance.js", "teacher-history.js", "teacher-remote-code.js", "search-suggestions.js", "palette.css", "palette.js", "theme.css", "theme.js", "theme-controls.css", "theme-controls.js", "portal-3d.css", "oracle-sql-ide.css", "oracle-sql-ide-extra.css", "oracle-sql-ide-layout.css", "oracle-sql-ide.js", "compiler-icon-controls.css"}
+PORTAL_ASSETS = {"light-typography.css", "compiler-onboarding.js", "compiler-feature-tour.js", "compiler-feature-tour.css", "compiler-header.js", "compiler-introduction.js", "compiler-introduction.css", "question-import.js","history-sql.js","history-sql.css","workspace-ui.css", "workspace-ui.js", "workspace-session-ui.js", "workspace-daily-task.js", "setup-guide.js", "setup-guide.css", "class-management.css","class-management.js","daily-tasks.js","student-session.js", "notifications.js", "contact-verification.js", "compiler-activity-client.js", "workspace-core.js", "editor-assist.js", "login-autofill.js", "app.js", "styles.css", "dashboard.css", "dashboard.js", "teacher-activity.js", "teacher-attendance.js", "teacher-history.js", "teacher-remote-code.js", "search-suggestions.js", "palette.css", "palette.js", "theme.css", "theme.js", "theme-controls.css", "theme-controls.js", "portal-3d.css", "oracle-sql-ide.css", "oracle-sql-ide-extra.css", "oracle-sql-ide-layout.css", "oracle-sql-ide.js", "compiler-icon-controls.css"}
 TEMPLATE_ENGINE = Engine(dirs=[str(PROJECT_DIR / "templates")], autoescape=True)
 PORTAL_ROLES = (PortalUser.Role.ADMIN, PortalUser.Role.TEACHER, PortalUser.Role.STUDENT)
 logger = logging.getLogger(__name__)
@@ -458,6 +458,12 @@ def portal_register_api(request):
                 return JsonResponse({"error": f"Enter a valid {field.label.lower()} with 7 to 15 digits."}, status=400)
             value = normalized
         profile_data[field.key] = value
+    if role == 'student':
+        enrollment_number = payload.get('enrollmentNumber', '')
+        if not isinstance(enrollment_number, str) or len(enrollment_number.strip()) > 32:
+            return JsonResponse({'error': 'Roll number / Enrollment number must be 32 characters or fewer.'}, status=400)
+        if enrollment_number.strip():
+            profile_data['institution_enrollment_number'] = enrollment_number.strip()
     if len(middle_name) > 150:
         return JsonResponse({"error": "Middle name must be 150 characters or fewer."}, status=400)
     if missing or not isinstance(password, str) or not password:
@@ -1216,14 +1222,68 @@ def student_dashboard(request):
     enrolled_course_ids = Enrollment.objects.filter(student=request.user, active=True).values("class_section__course_id")
     # Use ID subqueries instead of JOIN + DISTINCT. Oracle cannot apply DISTINCT
     # to rows containing CLOB-backed TextFields such as assignment instructions.
-    from .daily_tasks import available_daily_tasks_for_student
+    from .daily_tasks import available_daily_tasks_for_student, _eligible_lab_ids
     visible_tasks = available_daily_tasks_for_student(request.user)
-    assignments = list(visible_tasks.order_by("due_at", "pk")[:6])
     task_submissions = {item.assignment_id: item for item in Submission.objects.filter(student=request.user, assignment__in=visible_tasks)}
-    for assignment in assignments:
-        assignment.student_submission = task_submissions.get(assignment.pk)
+    daily_groups = {}
+    daily_rows = visible_tasks.select_related("assessment", "class_section", "class_section__course").order_by("due_at", "pk")
+    for task in daily_rows:
+        group_key = (task.assessment_id or f"legacy-{task.pk}", task.class_section_id, task.lab_id)
+        group = daily_groups.setdefault(group_key, {"first": task, "tasks": [], "title": task.assessment.title if task.assessment_id else task.title, "class": task.class_section.display_label, "due": task.due_at})
+        group["tasks"].append(task)
+        if task.due_at and (not group["due"] or task.due_at > group["due"]):
+            group["due"] = task.due_at
+    daily_work_rows = []
+    for group in daily_groups.values():
+        saved = [task_submissions[task.pk] for task in group["tasks"] if task.pk in task_submissions and task_submissions[task.pk].submitted_at]
+        if len(saved) == len(group["tasks"]):
+            state = "Submitted"
+        elif saved:
+            state = "In progress"
+        elif group["due"] and group["due"] < timezone.now():
+            state = "Overdue"
+        else:
+            state = "Upcoming"
+        group["state"] = state
+        group["url"] = f"/portal/daily-tasks/?task={group['first'].pk}"
+        group["kind"] = "Daily task"
+        group["question_count"] = len(group["tasks"])
+        group["first"].dashboard_due = group["due"]
+        group["first"].dashboard_state = state
+        group["first"].dashboard_question_count = len(group["tasks"])
+        assignments_dummy = group["first"]
+        assignments_dummy.student_submission = task_submissions.get(assignments_dummy.pk)
+        daily_work_rows.append(group)
+    daily_work_rows.sort(key=lambda row: (row["due"] is None, row["due"] or timezone.now(), row["title"].casefold()))
+    assignments = [group["first"] for group in daily_work_rows[:6]]
     revision_count = sum(item.review_state == "revision" for item in task_submissions.values())
     completed_count = sum(item.is_correct for item in task_submissions.values())
+    from .models import ClassworkItem, ClassworkSubmission
+    now = timezone.now()
+    classwork_overview = [{"title": row["title"], "kind": row["kind"], "class": row["class"], "due": row["due"], "state": row["state"], "url": row["url"], "question_count": row["question_count"]} for row in daily_work_rows]
+    visible_tests = SQLTest.objects.filter(published=True).filter(
+        Q(lab__isnull=True) | Q(lab_id__in=_eligible_lab_ids(request.user))
+    ).filter(
+        Q(class_section_id__in=Subquery(enrolled_class_ids))
+        | Q(class_section__isnull=True, course_id__in=Subquery(enrolled_course_ids))
+    )
+    test_items = visible_tests.select_related("class_section", "course").order_by("ends_at", "pk")[:100]
+    test_attempts = {attempt.test_id: attempt for attempt in TestAttempt.objects.filter(student=request.user, test__in=test_items)}
+    for test in test_items:
+        attempt = test_attempts.get(test.pk)
+        state = "Submitted" if attempt and attempt.submitted_at else "Overdue" if test.ends_at and test.ends_at < now else "Upcoming"
+        classwork_overview.append({"title": test.title, "kind": "Test", "class": test.class_section.display_label if test.class_section_id else test.course.name, "due": test.ends_at, "state": state, "url": "/portal/tests/"})
+    generic_items = ClassworkItem.objects.filter(published=True, class_section_id__in=Subquery(enrolled_class_ids)).filter(Q(opens_at__isnull=True) | Q(opens_at__lte=now)).select_related("class_section", "class_section__course").order_by("due_at", "pk")[:100]
+    generic_submissions = {submission.item_id: submission for submission in ClassworkSubmission.objects.filter(student=request.user, item__in=generic_items)}
+    for item in generic_items:
+        submission = generic_submissions.get(item.pk)
+        state = "Submitted" if submission and submission.submitted_at else "Overdue" if item.due_at and item.due_at < now else "Upcoming"
+        if submission and submission.status == ClassworkSubmission.Status.GRADED:
+            state = "Graded"
+        elif submission and submission.status == ClassworkSubmission.Status.REVISION:
+            state = "Needs revision"
+        classwork_overview.append({"title": item.title, "kind": item.get_kind_display(), "class": item.class_section.display_label, "due": item.due_at, "state": state, "url": "/portal/classwork/"})
+    classwork_overview.sort(key=lambda row: (row["due"] is None, row["due"] or now, row["title"]))
     announcements = Announcement.objects.filter(published=True).filter(
         Q(class_section__isnull=True, student__isnull=True)
         | Q(student=request.user)
@@ -1244,10 +1304,11 @@ def student_dashboard(request):
         "dashboard_navigation_items": _dashboard_navigation_items(PortalUser.Role.STUDENT),
         "enrollments": enrollments,
         "course_count": enrollments.values("class_section__course_id").distinct().count(),
-        "assignment_count": visible_tasks.count(),
+        "assignment_count": len(daily_work_rows),
         "revision_count": revision_count, "completed_count": completed_count,
-        "test_count": SQLTest.objects.filter(published=True, course_id__in=Subquery(enrolled_course_ids)).count(),
+        "test_count": visible_tests.count(),
         "assignments": assignments,
+        "classwork_overview": classwork_overview[:12],
         "announcements": announcements,
         "shared_code": shared_code,
     }
@@ -1346,7 +1407,7 @@ def _auto_finalize_expired_test(attempt, test):
             from django.test import RequestFactory
             rf = RequestFactory().post('/portal/tests/')
             rf.user = attempt.student
-            grades = _grade_sql_test_answers(rf, test, answered_questions, answers) if answered_questions else {}
+            grades = _grade_sql_test_answers(rf, test, answered_questions, answers) if answered_questions and test.grading_mode == SQLTest.GradingMode.SQL_MATCH else {}
             for q in answered_questions:
                 grade = grades.get(q.pk)
                 if grade:
@@ -1359,6 +1420,13 @@ def _auto_finalize_expired_test(attempt, test):
             attempt.status = 'submitted'
             attempt.submitted_at = now
             attempt.save(update_fields=['score', 'status', 'submitted_at'])
+            if test.grading_mode == SQLTest.GradingMode.RESULT_MATCH:
+                from .test_reevaluation import queue_reevaluation
+                attempt.score = None
+                attempt.save(update_fields=["score"])
+                queue_reevaluation(test, attempt.student, attempt, None, "submission_test")
+            from .classwork import _notify
+            _notify(test.created_by, attempt.student, "classwork_submitted", f"Test submitted: {test.title}", "Automatically submitted when the time limit expired.", "/portal/tests/?view=review")
             if getattr(test, 'email_results_on_submit', False):
                 send_test_result_email(attempt.student, test, attempt)
     except Exception as exc:
@@ -1368,7 +1436,26 @@ def portal_tests(request):
     role = _active_portal_role(request)
     if role not in (PortalUser.Role.TEACHER, PortalUser.Role.STUDENT):
         return redirect("/portal/choose-role/" if len(_available_portal_roles(request.user)) > 1 else _dashboard_path(request.user.role))
-    message = ""
+    from .test_reevaluation import start_grading_worker
+    start_grading_worker()
+    if request.method == "GET" and request.GET.get("reevaluation_job"):
+        if role != PortalUser.Role.TEACHER:
+            return JsonResponse({"error": "Teacher access required."}, status=403)
+        from .models import TestReevaluationJob
+        job = get_object_or_404(TestReevaluationJob, pk=request.GET["reevaluation_job"],
+            test__created_by=request.user)
+        return JsonResponse({"status": job.status, "error": job.error,
+            "completed": job.completed_units, "total": job.total_units, "retries": job.retries})
+    if request.method == "POST":
+        from .test_result_review import result_action
+        result_response = result_action(request, role)
+        if result_response is not None:
+            return result_response
+    message = "Reference SQL updated. Existing marks are unchanged." if role == PortalUser.Role.TEACHER and request.GET.get("reference_updated") == "1" else ""
+    if role == PortalUser.Role.TEACHER:
+        message = request.session.pop("test_result_error", "") or message
+    if role == PortalUser.Role.TEACHER and request.GET.get("reevaluation_applied") == "1":
+        message = "Re-evaluated marks applied for review. Submit each result to publish it to the student."
     if role == PortalUser.Role.TEACHER:
         if request.method == "GET" and request.GET.get("report") == "csv":
             return _test_results_csv_report(request.user)
@@ -1402,6 +1489,12 @@ def portal_tests(request):
                     if test:
                         test.allow_typed_answer = request.POST.get("allow_typed_answer") == "on"
                         test.save(update_fields=("allow_typed_answer",))
+                return redirect("/portal/tests/")
+            if request.POST.get("action") == "configure_test_answer_controls":
+                test = SQLTest.objects.filter(pk=_safe_int(request.POST.get("test_id"), None), created_by=request.user).first()
+                if test:
+                    test.allow_unexecuted_statements = request.POST.get("allow_unexecuted_statements") == "on"
+                    test.save(update_fields=("allow_unexecuted_statements",))
                 return redirect("/portal/tests/")
             action = request.POST.get("action")
             if action == "email_single_student_result":
@@ -1489,6 +1582,7 @@ def portal_tests(request):
             verification_sql = []
             posted_marks = request.POST.getlist("question_marks")
             questions, expected_sql, question_marks = [], [], []
+            marks_error = False
             for index, value in enumerate(posted_questions):
                 prompt = value.strip()
                 if prompt:
@@ -1497,18 +1591,26 @@ def portal_tests(request):
                     verification_sql.append(posted_verification_sql[index].strip() if index < len(posted_verification_sql) else "")
                     try:
                         m_val = Decimal(posted_marks[index].strip()) if index < len(posted_marks) and posted_marks[index].strip() else Decimal("1")
-                        question_marks.append(m_val if m_val > 0 else Decimal("1"))
+                        if m_val < Decimal("0.5") or m_val > Decimal("99999.99") or m_val % Decimal("0.5"):
+                            marks_error = True
+                            question_marks.append(Decimal("1"))
+                        else:
+                            question_marks.append(m_val)
                     except (ValueError, TypeError, decimal.InvalidOperation):
+                        marks_error = True
                         question_marks.append(Decimal("1"))
             expected_sql.extend([""] * max(0, len(questions) - len(expected_sql)))
             try:
                 def_m_raw = request.POST.get("default_question_marks", "1").strip()
                 def_m = Decimal(def_m_raw) if def_m_raw else Decimal("1")
-                def_m = def_m if def_m > 0 else Decimal("1")
+                if def_m < Decimal("0.5") or def_m > Decimal("99999.99") or def_m % Decimal("0.5"):
+                    marks_error = True
+                    def_m = Decimal("1")
             except (ValueError, TypeError, decimal.InvalidOperation):
+                marks_error = True
                 def_m = Decimal("1")
             question_marks.extend([def_m] * max(0, len(questions) - len(question_marks)))
-            grading_mode = request.POST.get("grading_mode", SQLTest.GradingMode.MANUAL)
+            grading_mode = request.POST.get("grading_mode", SQLTest.GradingMode.RESULT_MATCH)
             question_file = request.FILES.get("question_file")
             try:
                 if question_file and request.POST.get("question_file_parsed") != "1":
@@ -1522,6 +1624,8 @@ def portal_tests(request):
                         raise ValueError("A test can contain at most 200 questions.")
             except ValueError as error:
                 message = str(error)
+            if marks_error:
+                message = "Marks for each question must be at least 0.5 and increase in steps of 0.5."
             frequency = request.POST.get("schedule_frequency", SQLTest.ScheduleFrequency.ANYTIME)
             try:
                 schedule_start = time.fromisoformat(request.POST.get("schedule_start_time", "")) if request.POST.get("schedule_start_time") else None
@@ -1546,7 +1650,7 @@ def portal_tests(request):
                 message = "Automatic evaluation requires one valid SELECT, CREATE TABLE, INSERT, UPDATE, or DELETE query per question." 
             elif frequency not in {choice for choice, _label in SQLTest.ScheduleFrequency.choices}:
                 message = "Choose a valid test schedule."
-            elif frequency != SQLTest.ScheduleFrequency.ANYTIME and (not schedule_start or not schedule_end or schedule_start == schedule_end):
+            elif frequency not in (SQLTest.ScheduleFrequency.ANYTIME, SQLTest.ScheduleFrequency.LAB_TIME) and (not schedule_start or not schedule_end or schedule_start == schedule_end):
                 message = "Set different start and end times for the test schedule."
             elif frequency == SQLTest.ScheduleFrequency.WEEKLY and (not weekdays or any(day < 0 or day > 6 for day in weekdays)):
                 message = "Choose at least one weekday for a weekly test."
@@ -1558,16 +1662,59 @@ def portal_tests(request):
                     "duration_minutes": max(1,min(_safe_int(request.POST.get("duration"),60),600)),
                     "total_marks": str(sum(question_marks)), "grading_mode": grading_mode,
                     "allow_typed_answer": request.POST.get("allow_typed_answer")=="on",
+                    "allow_unexecuted_statements": request.POST.get("allow_unexecuted_statements") == "on",
                     "email_results_on_submit": request.POST.get("email_results_on_submit") in ("on","1"),
                     "questions": [{"prompt":prompt,"expected_sql":expected_sql[index] if index<len(expected_sql) else "", "verification_sql":verification_sql[index] if index<len(verification_sql) else "", "marks":str(question_marks[index] if index<len(question_marks) else def_m)} for index,prompt in enumerate(questions)],
                 })
                 return redirect("/portal/tests/")
         tests = SQLTest.objects.filter(created_by=request.user).select_related("class_section", "course").prefetch_related("questions", "attempts__student", "attempts__answers__question").order_by("-id")
+        result_class = request.GET.get("result_class", "")
+        result_student = request.GET.get("result_student", "").strip()[:150]
+        if request.GET.get("view") in {"results", "review", "report"} and result_class.isdigit():
+            tests = tests.filter(class_section_id=int(result_class))
         has_tests = tests.exists()
         all_tests_allow_typed = has_tests and not tests.filter(allow_typed_answer=False).exists()
         for test in tests:
             test.schedule_label = _test_schedule_label(test)
             test.grading_label = dict(SQLTest.GradingMode.choices).get(test.grading_mode, "Teacher review")
+        # Put submitted class mappings before identical-title mappings with no responses.
+        tests = list(tests)
+        for test in tests:
+            test.submitted_response_count = sum(bool(attempt.submitted_at) for attempt in test.attempts.all())
+            from .models import TestReevaluationJob
+            test.reevaluation_history = list(TestReevaluationJob.objects.filter(test=test).order_by("-pk")[:5])
+            names = {attempt.pk: attempt.student.get_full_name() or attempt.student.username for attempt in test.attempts.all()}
+            for job in test.reevaluation_history:
+                from .test_reevaluation import reference_changes
+                job.reference_changes = reference_changes(test, job.snapshot) if job.scope in {"student", "all"} else []
+                for result in job.results.get("students", []):
+                    result["student_name"] = names.get(result["attempt_id"], "Student")
+            from .models import TestAnswer
+            questions = list(test.questions.all())
+            for attempt in test.attempts.all():
+                saved = {answer.question_id: answer for answer in attempt.answers.all()}
+                for answer in saved.values():
+                    answer.reference_history = list(AuditEvent.objects.filter(action="assessment_grade_revision",
+                        target=f"test_reference:{answer.question_id}").select_related("actor").order_by("-pk")[:5])
+                attempt.review_answers = [saved.get(question.pk) or TestAnswer(attempt=attempt, question=question) for question in questions]
+                attempt.grading_history = list(AuditEvent.objects.filter(action="assessment_grade_revision",
+                    target=f"test_attempt:{attempt.pk}").select_related("actor").order_by("-pk")[:20])
+                attempt.pending_objection_count = sum(bool(answer.objection and not answer.objection_reviewed_at) for answer in attempt.review_answers)
+                attempt.result_percentage = (attempt.score * Decimal("100") / test.total_marks).quantize(Decimal("0.01")) if attempt.score is not None and test.total_marks else None
+        if result_student and request.GET.get("view") in {"results", "review", "report"}:
+            query = result_student.casefold()
+            for test in tests:
+                attempts = test._prefetched_objects_cache["attempts"]
+                matches = [attempt for attempt in attempts if query in " ".join((attempt.student.get_full_name(),
+                    attempt.student.username, attempt.student.student_number or "")).casefold()]
+                from django.db.models.query import QuerySet
+                if isinstance(attempts, QuerySet):
+                    filtered = attempts._chain()
+                    filtered._result_cache = matches
+                    test._prefetched_objects_cache["attempts"] = filtered
+                test.submitted_response_count = sum(bool(a.submitted_at) for a in matches)
+            tests = [test for test in tests if test.attempts.count()]
+        tests.sort(key=lambda test: (test.submitted_response_count > 0, test.pk), reverse=True)
         context = _tests_context(request, role, tests=tests, teaching_classes=teaching_classes, students=PortalUser.objects.filter(role=PortalUser.Role.STUDENT, is_active=True).order_by("first_name", "last_name", "username"), message=message, has_tests=has_tests, all_tests_allow_typed=all_tests_allow_typed)
     else:
         enrollment_classes = Enrollment.objects.filter(student=request.user, active=True).values_list("class_section_id", flat=True)
@@ -1579,54 +1726,65 @@ def portal_tests(request):
         if request.method == "POST":
             test = tests.filter(pk=_safe_int(request.POST.get("test_id"), None)).first()
             now = timezone.now()
-            if not test or (test.starts_at and now < test.starts_at) or (test.ends_at and now > test.ends_at) or not _test_schedule_is_open(test, now):
+            cutoff = (test.late_until or test.ends_at) if test else None
+            if not test or (test.starts_at and now < test.starts_at) or (cutoff and now > cutoff) or not _test_schedule_is_open(test, now):
                 message = "This test is not currently available."
             else:
                 attempt, _ = TestAttempt.objects.get_or_create(test=test, student=request.user)
                 if attempt.submitted_at:
                     message = "You have already submitted this test."
                 else:
-                    questions = list(test.questions.all())
-                    submitted_answers = {question.pk: request.POST.get(f"answer_{question.pk}", "").strip() for question in questions}
-                    from .assessment_sandbox import executed_test_run
-                    try:
-                        request._assessment_run = executed_test_run(request.user,test,submitted_answers.values())
-                    except ValueError as exc:
-                        return JsonResponse({'error':str(exc)},status=409)
-                    grades = None
-                    grade_error = ""
-                    if test.grading_mode != SQLTest.GradingMode.MANUAL:
+                    from .daily_task_workflow import assessment_time_limit_error
+                    time_limit_error = assessment_time_limit_error(test, "test", request.user, now)
+                    if time_limit_error:
+                        message = time_limit_error
+                    else:
+                        questions = list(test.questions.all())
+                        submitted_answers = {question.pk: request.POST.get(f"answer_{question.pk}", "").strip() for question in questions}
+                        from .assessment_sandbox import executed_test_run
                         try:
-                            grades = _grade_sql_test_answers(request, test, questions, submitted_answers)
-                        except Exception as error:
-                            grade_error = str(error)[:500]
-                    answer_records = []
-                    for question in questions:
-                        answer_text = submitted_answers[question.pk]
-                        grade = (grades or {}).get(question.pk)
-                        answer_records.append({
-                            "attempt": attempt,
-                            "question": question,
-                            "defaults": {
-                                "answer": answer_text,
-                                "is_correct": grade.get("is_correct") if grade else None,
-                                "score": grade.get("score") if grade else None,
-                                "feedback": grade.get("feedback", "") if grade else (f"Automatic grading pending: {grade_error}" if grade_error else ""),
-                            },
-                        })
-                    for values in answer_records:
-                        TestAnswer.objects.update_or_create(
-                            attempt=values["attempt"], question=values["question"], defaults=values["defaults"],
-                        )
-                    graded_answers = [grade for grade in (grades or {}).values()]
-                    attempt.score = (sum((grade["score"] for grade in graded_answers), Decimal("0"))
-                                     if grades is not None and len(graded_answers) == len(questions) else None)
-                    attempt.status = "submitted"
-                    attempt.submitted_at = now
-                    attempt.save(update_fields=("status", "submitted_at", "score"))
-                    if getattr(test, "email_results_on_submit", False):
-                        send_test_result_email(request.user, test, attempt, request)
-                    return redirect("/portal/tests/")
+                            request._assessment_run = executed_test_run(request.user,test,submitted_answers.values())
+                        except ValueError as exc:
+                            return JsonResponse({'error':str(exc)},status=409)
+                        grades = None
+                        grade_error = ""
+                        if test.grading_mode == SQLTest.GradingMode.SQL_MATCH:
+                            try:
+                                grades = _grade_sql_test_answers(request, test, questions, submitted_answers)
+                            except Exception as error:
+                                grade_error = str(error)[:500]
+                        answer_records = []
+                        for question in questions:
+                            answer_text = submitted_answers[question.pk]
+                            grade = (grades or {}).get(question.pk)
+                            answer_records.append({
+                                "attempt": attempt,
+                                "question": question,
+                                "defaults": {
+                                    "answer": answer_text,
+                                    "is_correct": grade.get("is_correct") if grade else None,
+                                    "score": grade.get("score") if grade else None,
+                                    "feedback": grade.get("feedback", "") if grade else (f"Automatic grading pending: {grade_error}" if grade_error else ""),
+                                },
+                            })
+                        for values in answer_records:
+                            TestAnswer.objects.update_or_create(
+                                attempt=values["attempt"], question=values["question"], defaults=values["defaults"],
+                            )
+                        graded_answers = [grade for grade in (grades or {}).values()]
+                        attempt.score = (sum((grade["score"] for grade in graded_answers), Decimal("0"))
+                                         if grades is not None and len(graded_answers) == len(questions) else None)
+                        attempt.status = "submitted"
+                        attempt.submitted_at = now
+                        attempt.save(update_fields=("status", "submitted_at", "score"))
+                        if test.grading_mode == SQLTest.GradingMode.RESULT_MATCH:
+                            from .test_reevaluation import queue_reevaluation
+                            queue_reevaluation(test, request.user, attempt, None, "submission_test")
+                        from .classwork import _notify
+                        _notify(test.created_by, request.user, "classwork_submitted", f"Test submitted: {test.title}", request.user.get_full_name() or request.user.username, "/portal/tests/?view=review")
+                        if getattr(test, "email_results_on_submit", False):
+                            send_test_result_email(request.user, test, attempt, request)
+                        return redirect("/portal/tests/")
         # Auto-finalize any active attempts whose time limit has expired
         now = timezone.now()
         for active_att in TestAttempt.objects.filter(student=request.user, test__in=tests, submitted_at__isnull=True).select_related("test"):
@@ -1903,6 +2061,9 @@ def _evaluate_dml_statement(connection, expected_sql, candidate_sql, marks):
 
 def send_test_result_email(student, test, attempt, request=None):
     """Send formatted scorecard email to student with marks and question breakdown."""
+    if not attempt.result_published_at:
+        return False
+
     try:
         from .models import PortalSetting
         from .otp_delivery import send_account_email
@@ -2015,47 +2176,12 @@ def _grade_sql_test_answers(request, test, questions, submitted_answers):
         return grades
     if mode != SQLTest.GradingMode.RESULT_MATCH:
         return {}
-    from .views import connect_options, open_oracle_connection
-    connection = None
-    try:
-        connection = open_oracle_connection(connect_options(_test_oracle_settings(request)))
-        connection.call_timeout = 2000
-        grades = {}
-        for question in questions:
-            candidate = submitted_answers.get(question.pk, "").strip()
-            expected = (question.expected_sql or "").strip()
-            if not candidate:
-                grades[question.pk] = {"is_correct": False, "score": Decimal("0"), "feedback": "No answer provided."}
-                continue
-
-            kind = _detect_sql_kind(expected)
-            if kind == 'SELECT':
-                if not _is_read_only_test_query(candidate):
-                    grades[question.pk] = {"is_correct": False, "score": Decimal("0"), "feedback": "Enter one read-only SELECT query without bind variables."}
-                    continue
-                try:
-                    with connection.cursor() as cursor:
-                        cursor.execute("SET TRANSACTION READ ONLY")
-                except Exception:
-                    pass
-                grades[question.pk] = _evaluate_select_query(connection, expected, candidate, question.marks)
-                try:
-                    connection.rollback()
-                except Exception:
-                    pass
-            elif kind == 'CREATE_TABLE':
-                grades[question.pk] = _evaluate_create_table(connection, expected, candidate, question.marks)
-            elif kind in {'INSERT', 'UPDATE', 'DELETE'}:
-                grades[question.pk] = _evaluate_dml_statement(connection, expected, candidate, question.marks)
-            else:
-                grades[question.pk] = _evaluate_select_query(connection, expected, candidate, question.marks)
-        return grades
-    finally:
-        if connection:
-            try: connection.rollback()
-            except Exception: pass
-            try: connection.close()
-            except Exception: pass
+    from .execution_grading import grade_question
+    setup = getattr(test, "sample_schema", "") or ""
+    reference_cache = {}
+    return {question.pk: grade_question(request.user, question,
+        submitted_answers.get(question.pk, "").strip(), setup, reference_cache=reference_cache)
+        for question in questions}
 
 
 def _safe_int(value, default):
@@ -2160,6 +2286,15 @@ def _questions_from_rows(rows):
 
 
 def _test_schedule_is_open(test, now=None):
+    if test.schedule_frequency == SQLTest.ScheduleFrequency.LAB_TIME:
+        if not test.lab_id or not test.class_section_id or not test.lab.is_active:
+            return False
+        from .assessment_library import lab_time_entries
+        from .timetable import occurs_on
+        local_now = timezone.localtime(now or timezone.now())
+        clock = local_now.time().replace(tzinfo=None)
+        return any(occurs_on(slot, local_now.date()) and slot.start_time <= clock < slot.end_time
+                   for slot in lab_time_entries(test.created_by_id, test.class_section_id, test.lab_id))
     if test.schedule_frequency == SQLTest.ScheduleFrequency.ANYTIME:
         return True
     if not test.schedule_start_time or not test.schedule_end_time:
@@ -2177,16 +2312,20 @@ def _test_schedule_is_open(test, now=None):
 
 
 def _test_schedule_label(test):
+    cutoff = test.late_until or test.ends_at
+    cutoff_label = f" · Submit until {cutoff.strftime('%b %d, %Y %H:%M')}" if cutoff else ""
+    if test.schedule_frequency == SQLTest.ScheduleFrequency.LAB_TIME:
+        return "Lab time · follows the laboratory timetable" + cutoff_label
     if test.schedule_frequency == SQLTest.ScheduleFrequency.ANYTIME:
-        return "Available anytime"
+        return "Available anytime" + cutoff_label
     if not test.schedule_start_time or not test.schedule_end_time:
         return "Schedule not configured"
     times = f"{test.schedule_start_time.strftime('%H:%M')}–{test.schedule_end_time.strftime('%H:%M')}"
     if test.schedule_frequency == SQLTest.ScheduleFrequency.DAILY:
-        return f"Daily · {times}"
+        return f"Daily · {times}{cutoff_label}"
     labels = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     days = ", ".join(labels[day] for day in (test.schedule_weekdays or []) if isinstance(day, int) and 0 <= day <= 6)
-    return f"Weekly · {days or 'No days selected'} · {times}"
+    return f"Weekly · {days or 'No days selected'} · {times}{cutoff_label}"
 
 
 def _tests_context(request, role, **values):
@@ -2200,11 +2339,22 @@ def _tests_context(request, role, **values):
         "dashboard_home_path": _dashboard_path(role),
     }
     if role == PortalUser.Role.TEACHER:
+        context["result_class"] = request.GET.get("result_class", "")
+        context["result_student"] = request.GET.get("result_student", "").strip()[:150]
         from .assessment_library import library_context
         context.update(library_context(request, "test"))
-        context["test_view"] = request.GET.get("view", "library") if request.GET.get("view", "library") in {"library", "create", "mappings", "setup"} else "library"
+        selected_view = request.GET.get("view", "library")
+        if selected_view == "review":
+            selected_view = "results"
+        context["test_view"] = selected_view if selected_view in {"library", "create", "mappings", "results", "report", "setup"} else "library"
         if request.method == "POST":
-            context["test_view"] = "setup" if request.POST.get("action") == "setup_class" else "create"
+            action = request.POST.get("action")
+            if action in {"email_all_test_results", "email_single_student_result", "toggle_full_duration"}:
+                context["test_view"] = "results"
+            elif action in {"configure_all_test_answer_input", "configure_test_answer_input", "configure_test_sample"}:
+                context["test_view"] = "mappings"
+            else:
+                context["test_view"] = "setup" if action == "setup_class" else "create"
         # Reuse the records maintained in admin; do not invent academic options.
         context["setup_courses"] = list(
             Course.objects.filter(is_active=True).order_by("code").values("code", "name")
@@ -2361,7 +2511,8 @@ def teacher_remote_code_dashboard(request):
         "shared_code_records": shared_code_records,
         "share_code_message": share_code_message,
         "share_code_error": share_code_error,
-        "is_remote_code_page": True,
+        "is_remote_code_page": request.GET.get("section") != "share-code",
+        "is_share_code_page": request.GET.get("section") == "share-code",
     }
     return _render_dashboard("teacher-remote-code.html", context, request)
 

@@ -20,6 +20,29 @@ class ProjectRunnerStatementTests(SimpleTestCase):
         for statement in statements:
             validate_project_command(statement)
 
+    def test_roman_section_labels_are_not_executable_commands(self):
+        from .project_runner import project_file_content
+        for newline in ('\n', '\r\n', '\r\r\n'):
+            with self.subTest(newline=repr(newline)):
+                positions = []
+                statements, ignored = project_file_content(newline.join([
+                    'I.', 'CREATE TABLE demo (id NUMBER);',
+                    'II.', "INSERT INTO demo VALUES (1);", 'V.', 'L.'
+                ]), positions)
+                self.assertEqual(statements, ['CREATE TABLE demo (id NUMBER);', 'INSERT INTO demo VALUES (1);'])
+                self.assertEqual(ignored, ['I.', 'II.', 'V.', 'L.'])
+                self.assertEqual([entry['beforeStatement'] for entry in positions], [0, 1, 2, 2])
+
+    def test_section_label_text_inside_sql_remains_unchanged(self):
+        from .project_runner import project_file_content
+        sql = "SELECT 'I.' AS label FROM dual;"
+        statements, ignored = project_file_content(sql)
+        self.assertEqual(statements, [sql])
+        self.assertEqual(ignored, [])
+        statements, ignored = project_file_content('LIST')
+        self.assertEqual(statements, ['LIST'])
+        self.assertEqual(ignored, [])
+
     def test_three_corrections_per_statement_excluding_initial_failure(self):
         from .project_runner import correction_attempts_remaining
         run = SimpleNamespace(next_index=0, results=[{'index': 0, 'status': 'error'}])
@@ -82,9 +105,11 @@ class ProjectRunnerStatementTests(SimpleTestCase):
             with self.subTest(text=text), self.assertRaises(SQLPlusError):
                 session.execute(text)
 
-    def run_request(self, execute, pending_inputs=None):
+    def run_request(self, execute, pending_inputs=None, last_statement=None):
         run = Mock(pk=123, next_index=0, statements=['PROMPT ready', 'SELECT 1 FROM dual;'], results=[], status='pending')
+        run.workspace_state = {}
         run.name = 'Test project'
+        run.original_file_name = 'test.sql'
         run.activity_kind = 'file'
         run.setup_statement_count = 0
         run.schema_name = ''
@@ -92,6 +117,7 @@ class ProjectRunnerStatementTests(SimpleTestCase):
         run.sandbox_connection.name = 'Shared sandbox'
         run.sandbox_connection.username = 'PROJECT_USER'
         client = Mock(next_index=0)
+        client.last_statement = last_statement
         client.pending_inputs = pending_inputs or []
         client.lock.acquire.return_value = True
         client.execute.side_effect = execute
@@ -115,6 +141,17 @@ class ProjectRunnerStatementTests(SimpleTestCase):
         close.assert_not_called()
         client.lock.release.assert_called_once()
 
+    def test_session_loss_does_not_restore_obsolete_input_requests(self):
+        from .project_runner import _payload
+        run = SimpleNamespace(pk=1, name='File', original_file_name='file.sql', status='paused', next_index=0,
+            workspace_state={}, statements=['SELECT &id FROM dual;'],
+            results=[{'index': 0, 'status': 'input', 'inputs': [{'kind': 'substitution', 'name': 'ID'}]},
+                     {'index': 0, 'status': 'error', 'error': 'Session lost', 'inputs': []}],
+            setup_statement_count=0, activity_kind='file', schema_name='', schema_removed_at=None)
+        result = _payload(run)['results'][-1]
+        self.assertEqual(result['inputs'], [])
+        self.assertEqual(result['error'], 'Session lost')
+
     def test_failed_variable_statement_offers_inputs_again(self):
         for kinds in [('substitution', 'substitution'), ('bind', 'bind'), ('substitution', 'bind')]:
             with self.subTest(kinds=kinds):
@@ -136,6 +173,30 @@ class ProjectRunnerStatementTests(SimpleTestCase):
         self.assertEqual(run.results[1]['output'], 'ready')
         self.assertEqual(run.status, 'completed')
         close.assert_called_once_with(123)
+
+    def test_success_displays_substitutions_and_preserves_bind_placeholders(self):
+        original = "INSERT INTO employee VALUES ('&emp_name', :salary);"
+        expanded = "INSERT INTO employee VALUES ('Alice', :salary);"
+        session = SQLPlusSession.__new__(SQLPlusSession)
+        session._missing_binds = Mock(return_value=[])
+        session._expand = Mock(return_value=(expanded, '&'))
+        session._exchange = Mock(return_value='1 row created.')
+        self.assertEqual(session.execute(original), ('1 row created.', False))
+        self.assertEqual(session.last_statement, expanded)
+        self.assertIn(':salary', session.last_statement)
+        response, run, client, close = self.run_request(
+            [('1 row created.', True)], last_statement=session.last_statement)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(run.results[-1]['statement'], expanded)
+
+    def test_connection_enables_serveroutput_for_plsql(self):
+        session = SQLPlusSession.__new__(SQLPlusSession)
+        session._exchange = Mock(return_value='Connected.')
+        with patch('workbench.project_sqlplus.validate_sandbox'):
+            session.connect('PROJECT_USER', 'secret', 'db/service')
+        source = session._exchange.call_args.args[0]
+        self.assertIn('set serveroutput on size unlimited format wrapped\n', source)
+        self.assertLess(source.index('connect '), source.index('set serveroutput on'))
 
     def test_exit_stops_remaining_commands(self):
         response, run, client, close = self.run_request([('exit', True)])

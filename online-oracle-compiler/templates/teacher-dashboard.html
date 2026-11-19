@@ -1,5 +1,8 @@
 {% extends "base-dashboard.html" %}
-{% block page_title %}Teacher dashboard
+{% block page_title %}Teacher dashboard{% endblock %}
+
+
+
 
 
 
@@ -16,7 +19,8 @@
     padding: 0 !important;
   }
 
-  .student-action-chip, .teacher-action-chip, .hub-btn {
+  /* ALL BUTTONS 100% UNIFORM DARK STYLE (NO PURPLE) */
+  .student-action-chip, .teacher-action-chip, .hub-btn, .hub-btn-primary, .chip-primary {
     display: inline-flex !important;
     align-items: center !important;
     gap: 8px !important;
@@ -35,7 +39,8 @@
     cursor: pointer !important;
   }
 
-  .student-action-chip:hover, .teacher-action-chip:hover, .hub-btn:hover {
+  /* Uniform 3D Hover & Accent Glow */
+  .student-action-chip:hover, .teacher-action-chip:hover, .hub-btn:hover, .hub-btn-primary:hover, .chip-primary:hover {
     transform: translateY(-1px) !important;
     border-color: var(--accent-strong, #6366f1) !important;
     background-color: color-mix(in srgb, var(--accent-strong, #6366f1) 18%, var(--surface, #0c1727)) !important;
@@ -44,23 +49,9 @@
     text-decoration: none !important;
   }
 
-  .student-action-chip:focus-visible, .teacher-action-chip:focus-visible, .hub-btn:focus-visible {
+  .student-action-chip:focus-visible, .teacher-action-chip:focus-visible, .hub-btn:focus-visible, .hub-btn-primary:focus-visible, .chip-primary:focus-visible {
     outline: 2px solid var(--accent-strong, #6366f1) !important;
     outline-offset: 2px !important;
-  }
-
-  .student-action-chip.chip-primary, .teacher-action-chip.chip-primary, .hub-btn-primary {
-    background: linear-gradient(135deg, var(--accent, #6366f1), var(--accent-strong, #4f46e5)) !important;
-    color: #ffffff !important;
-    border: 1px solid var(--accent-strong, #4f46e5) !important;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent-strong, #6366f1) 25%, transparent) !important;
-  }
-
-  .student-action-chip.chip-primary:hover, .teacher-action-chip.chip-primary:hover, .hub-btn-primary:hover {
-    filter: brightness(1.1) !important;
-    transform: translateY(-1px) !important;
-    box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-strong, #6366f1) 45%, transparent) !important;
-    color: #ffffff !important;
   }
 
   .chip-icon, .hub-btn span {
@@ -68,7 +59,6 @@
   }
 </style>
 
-{% endblock %}
 {% block page_heading %}Good to see you, {{ user.first_name|default:user.username }}{% endblock %}
 {% block page_intro %}Your teaching workspace is ready. Here’s what needs your attention today.{% endblock %}
 {% block dashboard_content %}
@@ -76,22 +66,27 @@
 
 
 
+
+
 <div class="teacher-quick-actions" role="region" aria-label="Teacher Actions" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 16px; padding: 0;">
-  <a class="teacher-action-chip chip-primary" href="/portal/daily-tasks/?view=review#submission-review" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 0; border-radius: 8px; font-size: 13px; font-weight: 650; text-decoration: none; background: linear-gradient(135deg, var(--accent, #6366f1), var(--accent-strong, #4f46e5)); color: #ffffff; border: 1px solid #4f46e5; box-shadow: 0 2px 8px color-mix(in srgb, var(--accent-strong, #6366f1) 25%, transparent); white-space: nowrap; cursor: pointer;"><span class="chip-icon">📥</span> Review Submissions</a>
+  <a class="ui-secondary-action" href="#studentSetupHelp" data-open-student-setup aria-controls="studentSetupHelp">Student setup help</a>
+  <a class="teacher-action-chip" href="/portal/daily-tasks/?view=review#submission-review" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 0; border-radius: 8px; font-size: 13px; font-weight: 650; text-decoration: none; background: var(--surface, #0c1727); color: var(--text, #dce6f4); border: 1px solid var(--border, #263850); box-shadow: 0 2px 6px rgba(0,0,0,0.2); white-space: nowrap; cursor: pointer;"><span class="chip-icon">📥</span> Review Submissions</a>
   <a class="teacher-action-chip" href="/portal/daily-tasks/?view=create" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 0; border-radius: 8px; font-size: 13px; font-weight: 650; text-decoration: none; background: var(--surface, #0c1727); color: var(--text, #dce6f4); border: 1px solid var(--border, #263850); box-shadow: 0 2px 6px rgba(0,0,0,0.2); white-space: nowrap; cursor: pointer;"><span class="chip-icon">＋</span> Create Daily Task</a>
   <a class="teacher-action-chip" href="/portal/tests/#create-test" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 0; border-radius: 8px; font-size: 13px; font-weight: 650; text-decoration: none; background: var(--surface, #0c1727); color: var(--text, #dce6f4); border: 1px solid var(--border, #263850); box-shadow: 0 2px 6px rgba(0,0,0,0.2); white-space: nowrap; cursor: pointer;"><span class="chip-icon">🎯</span> Create Test</a>
-  <a class="teacher-action-chip" href="/portal/teacher/activity/" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 0; border-radius: 8px; font-size: 13px; font-weight: 650; text-decoration: none; background: var(--surface, #0c1727); color: var(--text, #dce6f4); border: 1px solid #263850; box-shadow: 0 2px 6px rgba(0,0,0,0.2); white-space: nowrap; cursor: pointer;"><span class="chip-icon">🟢</span> Live Activity</a>
-  <a class="teacher-action-chip" href="/portal/teacher/attendance/" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 0; border-radius: 8px; font-size: 13px; font-weight: 650; text-decoration: none; background: var(--surface, #0c1727); color: var(--text, #dce6f4); border: 1px solid #263850; box-shadow: 0 2px 6px rgba(0,0,0,0.2); white-space: nowrap; cursor: pointer;"><span class="chip-icon">📊</span> Attendance</a>
-  <a class="teacher-action-chip" href="/portal/teacher/history/" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 0; border-radius: 8px; font-size: 13px; font-weight: 650; text-decoration: none; background: var(--surface, #0c1727); color: var(--text, #dce6f4); border: 1px solid #283e58; box-shadow: 0 2px 6px rgba(0,0,0,0.2); white-space: nowrap; cursor: pointer;"><span class="chip-icon">📜</span> SQL History</a>
+  <a class="teacher-action-chip" href="/portal/teacher/activity/" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 0; border-radius: 8px; font-size: 13px; font-weight: 650; text-decoration: none; background: var(--surface, #0c1727); color: var(--text, #dce6f4); border: 1px solid var(--border, #263850); box-shadow: 0 2px 6px rgba(0,0,0,0.2); white-space: nowrap; cursor: pointer;"><span class="chip-icon">🟢</span> Live Activity</a>
+  <a class="teacher-action-chip" href="/portal/teacher/attendance/" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 0; border-radius: 8px; font-size: 13px; font-weight: 650; text-decoration: none; background: var(--surface, #0c1727); color: var(--text, #dce6f4); border: 1px solid var(--border, #263850); box-shadow: 0 2px 6px rgba(0,0,0,0.2); white-space: nowrap; cursor: pointer;"><span class="chip-icon">📊</span> Attendance</a>
+  <a class="teacher-action-chip" href="/portal/teacher/history/" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 0; border-radius: 8px; font-size: 13px; font-weight: 650; text-decoration: none; background: var(--surface, #0c1727); color: var(--text, #dce6f4); border: 1px solid var(--border, #263850); box-shadow: 0 2px 6px rgba(0,0,0,0.2); white-space: nowrap; cursor: pointer;"><span class="chip-icon">📜</span> SQL History</a>
 </div>
 
 
 
+
+
 <section class="metric-grid modern-metrics" aria-label="Teaching overview">
-  <article class="metric-card card-classes"><span class="metric-icon mint">🏫</span><div><p>My Classes</p><strong>{{ class_count }}</strong></div><small>assigned teaching groups</small></article>
-  <article class="metric-card card-students"><span class="metric-icon blue">👥</span><div><p>Enrolled Students</p><strong>{{ student_count }}</strong></div><small>across all classes</small></article>
-  <article class="metric-card card-review"><span class="metric-icon amber">⏳</span><div><p>To Review</p><strong>{{ pending_count }}</strong></div><small>pending student submissions</small></article>
-  <article class="metric-card card-tests"><span class="metric-icon violet">🎯</span><div><p>Class Tests</p><strong>{{ test_count }}</strong></div><small>active test assessments</small></article>
+  <article class="metric-card card-classes"><span class="metric-icon mint" aria-hidden="true">▤</span><div><p>My Classes</p><strong>{{ class_count }}</strong></div><small>assigned teaching groups</small></article>
+  <article class="metric-card card-students"><span class="metric-icon blue" aria-hidden="true">◎</span><div><p>Enrolled Students</p><strong>{{ student_count }}</strong></div><small>across all classes</small></article>
+  <article class="metric-card card-review"><span class="metric-icon amber" aria-hidden="true">◷</span><div><p>To Review</p><strong>{{ pending_count }}</strong></div><small>pending student submissions</small></article>
+  <article class="metric-card card-tests"><span class="metric-icon violet" aria-hidden="true">◎</span><div><p>Class Tests</p><strong>{{ test_count }}</strong></div><small>active test assessments</small></article>
 </section>
 <div class="dashboard-columns">
   <section class="content-card" id="courses"><div class="section-heading"><div><p class="section-kicker">YOUR CLASSROOM</p><h2>My classes</h2></div><span class="count-pill">{{ class_count }} groups</span></div>
@@ -108,7 +103,7 @@
   {% else %}<div class="empty-state"><span>✓</span><strong>No registrations waiting</strong><p>New student requests will appear here.</p></div>{% endif %}
 </section>{% endif %}
 <section class="tip-banner"><span class="tip-icon">✦</span><div><strong>Keep learning active</strong><p>Share a practice task or publish an assignment for your classes.</p></div><span class="tip-code">SELECT · PRACTICE · GROW</span></section>
-<details class="content-card setup-guide-controls ui-setup-details" data-guide-teacher-controls aria-labelledby="setupGuideControlsTitle"><summary>Student setup help <span class="ui-muted">Registration and Oracle connections</span></summary>
+<details id="studentSetupHelp" class="content-card setup-guide-controls ui-setup-details" data-guide-teacher-controls aria-labelledby="setupGuideControlsTitle"><summary>Student setup help <span class="ui-muted">Registration and Oracle connections</span></summary>
   <div><p class="section-kicker">STUDENT SETUP</p><h2 id="setupGuideControlsTitle">Guided registration and Oracle connection</h2><p>Highlight the steps for new students in your classes. Restart help when you want your students to go through setup again.</p></div>
   <div class="setup-guide-control-actions"><label><input type="checkbox" data-guide-enabled disabled> Enable setup help for my students</label><button class="dashboard-help-button" type="button" data-guide-restart disabled>Restart help for my students</button><button class="dashboard-help-button" type="button" data-guide-copy disabled>Copy guided registration link</button></div>
   <p data-guide-control-status role="status" aria-live="polite">Loading setup help settings…</p>
@@ -116,6 +111,7 @@
 {% endblock %}
 
 <style>
+  .metric-icon, .side-link > span { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif !important; font-style: normal !important; font-weight: 400 !important; }
   .teacher-quick-actions {
     display: flex;
     gap: 10px;
@@ -175,38 +171,7 @@
 
 
 
-<style id="quickFix">
-  .welcome-hub-title, .welcome-hub-pill, .dashboard-welcome-hub h2, .dashboard-welcome-hub p { display: none !important; }
-  .dashboard-welcome-hub { background: transparent !important; border: none !important; padding: 0 !important; margin: 8px 0 !important; }
-  .teacher-quick-actions, .student-quick-actions, .welcome-hub-actions { display: flex !important; gap: 16px !important; flex-wrap: wrap !important; margin: 12px 0 24px !important; }
-  .teacher-action-chip, .student-action-chip, .hub-btn {
-    display: inline-flex !important; align-items: center !important; gap: 10px !important;
-    padding: 11px 20px !important; margin-right: 14px !important; margin-bottom: 12px !important;
-    border-radius: 12px !important; font-size: 13.5px !important; font-weight: 700 !important;
-    text-decoration: none !important; background: #111d2e !important; color: #f1f5f9 !important;
-    border: 1px solid #283e58 !important; box-shadow: 0 4px 12px rgba(0,0,0,0.25) !important;
-    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
-    white-space: nowrap !important;
-  }
-  .teacher-action-chip:hover, .student-action-chip:hover, .hub-btn:hover {
-    transform: translateY(-2px) !important; border-color: #38bdf8 !important;
-    box-shadow: 0 6px 18px rgba(56, 189, 248, 0.3) !important; color: #ffffff !important; text-decoration: none !important;
-  }
-  .teacher-action-chip.chip-primary, .student-action-chip.chip-primary, .hub-btn-primary {
-    background: #6366f1 !important; color: #ffffff !important; border-color: #6366f1 !important;
-    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4) !important;
-  }
-  .chip-icon, .hub-btn span { text-decoration: none !important; }
-  .terminal-input-wrap { padding: 0 !important; font-size: var(--sqlcl-font-size, 14px) !important; }
-  #terminalInputHighlight, #terminalInput {
-    box-sizing: border-box !important; margin: 0 !important; padding: 10px 14px !important;
-    border: none !important; outline: none !important; font-family: Consolas, monospace !important;
-    font-size: var(--sqlcl-font-size, 14px) !important; font-weight: 400 !important; line-height: 1.4 !important;
-    letter-spacing: 0px !important; tab-size: 4 !important; white-space: pre-wrap !important;
-  }
-  #terminalInputHighlight * { font-family: inherit !important; font-weight: 400 !important; }
-  #terminalInput { position: relative !important; z-index: 2 !important; background: transparent !important; color: transparent !important; caret-color: #38bdf8 !important; }
-</style>
+
 <script id="terminalCursorSync">
   (function() {
     function sync() {

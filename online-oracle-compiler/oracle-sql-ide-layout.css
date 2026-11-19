@@ -623,12 +623,7 @@ html[data-theme="light"] .compiler-layout .code-editor textarea::-webkit-scrollb
 .ide-dialog#connectDialog form{height:auto!important;max-height:calc(88vh - 20px)!important;overflow-y:auto}
 .ide-dialog#connectDialog #connectError{min-height:0!important;height:0;margin:0!important;padding:0!important}
 .ide-dialog#connectDialog #connectError:not(:empty){height:auto;min-height:17px;margin:6px 0!important}
-.navigator-collapsed-connection{display:none}
-.ide-main.navigator-collapsed .navigator-collapsed-connection{display:grid!important;place-items:center;width:22px;height:22px;margin:0 auto 7px;border:0;background:transparent}
 .ide-main.navigator-collapsed .navigator-heading{flex-direction:column!important;gap:0}
-.navigator-collapsed-connection i{width:7px;height:7px;border-radius:50%;background:#dc3545}
-.navigator-collapsed-connection.connected i{background:var(--ide-green);box-shadow:0 0 9px #43dba555}
-.navigator-collapsed-connection.connecting i{background:#f2c94c;box-shadow:0 0 9px #f2c94c66}
 .ide-connection #connectionLabel{display:inline!important}
 .ide-connection .connection-service{display:inline!important}
 .ide-topbar>.ide-connection{display:grid!important;grid-template-columns:8px auto auto;grid-template-rows:auto auto;align-items:center;column-gap:9px;row-gap:2px;padding:0;border:0!important;border-radius:0;box-shadow:none!important}
@@ -663,3 +658,239 @@ html[data-theme] #terminalInputHighlight{
 .sql-bracket-unmatched{outline:1px solid var(--ide-red);background:color-mix(in srgb,var(--ide-red) 15%,var(--ide-panel))}
 .sql-bracket-guide-line{display:block;min-height:1lh;position:relative}
 .sql-bracket-guide-line[style]::before{content:"";position:absolute;top:0;bottom:0;left:var(--bracket-column);border-left:1px solid var(--ide-accent);opacity:.55;pointer-events:none}
+.terminal-csv-export{display:block;margin:8px 0 0 auto;padding:6px 10px;font-size:10px}.result-tab-actions #exportResultCsv[hidden]{display:none!important}
+
+.terminal-result-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px}.terminal-result-footer>.terminal-success{margin:0}.terminal-result-footer>.terminal-csv-export{margin:0 0 0 auto;flex-shrink:0}
+
+/* Grouped compiler header: connection, help, appearance, navigation. */
+.oracle-ide-page .ide-topbar{height:auto;min-height:88px;gap:24px;padding:16px 0;flex-wrap:wrap}
+.oracle-ide-page .ide-brand{min-width:220px;flex:0 0 auto}
+.oracle-ide-page .ide-topbar>.ide-connection{flex:1 1 180px;min-width:0;max-width:440px;grid-template-columns:8px minmax(0,1fr) auto!important;white-space:normal}
+.oracle-ide-page .ide-connection .connection-service{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%;grid-column:2/-1}
+.oracle-ide-page .ide-connection #openConnection{width:auto;min-width:104px;height:36px;padding:0 14px;white-space:nowrap}
+.oracle-ide-page .ide-header-controls{display:flex;gap:8px;align-items:center;margin-left:auto;flex:0 0 auto}
+.compiler-header-menu{position:relative;font:12px/1.5 system-ui;color:var(--ide-text)}
+.compiler-header-menu>summary,.oracle-ide-page .ide-header-controls>.compiler-header-fullscreen,.oracle-ide-page .ide-header-controls>.ide-back-link{box-sizing:border-box;display:flex!important;align-items:center;justify-content:center;gap:8px;height:38px;min-height:38px;padding:0 13px;border:1px solid var(--ide-border);border-radius:9px;background:var(--ide-panel);color:var(--ide-text);font:12px/1.5 system-ui;white-space:nowrap;cursor:pointer;text-decoration:none}
+.compiler-header-menu>summary{list-style:none}.compiler-header-menu>summary::-webkit-details-marker{display:none}.compiler-header-chevron{color:var(--ide-muted);margin-left:5px}
+.compiler-header-menu>summary:hover,.oracle-ide-page .ide-header-controls>.compiler-header-fullscreen:hover,.oracle-ide-page .ide-header-controls>.ide-back-link:hover,.compiler-header-panel button:hover{background:color-mix(in srgb,var(--ide-accent) 10%,var(--ide-panel))}
+.compiler-header-menu[open]>summary{border-color:var(--ide-accent);background:color-mix(in srgb,var(--ide-accent) 20%,var(--ide-panel))}
+.compiler-header-menu>summary:focus-visible,.compiler-header-panel button:focus-visible,.oracle-ide-page .ide-header-controls>.compiler-header-fullscreen:focus-visible,.oracle-ide-page .ide-header-controls>.ide-back-link:focus-visible{outline:2px solid var(--ide-accent);outline-offset:3px}
+.compiler-header-panel{position:absolute;right:0;top:calc(100% + 9px);z-index:10005;width:260px;max-width:calc(100vw - 32px);padding:8px;border:1px solid var(--ide-border);border-radius:12px;background:var(--ide-panel);color:var(--ide-text);box-shadow:0 12px 32px color-mix(in srgb,var(--ide-bg) 45%,transparent)}
+.compiler-header-panel .compiler-header-label{margin:7px 9px;font:10px/1.5 system-ui;font-weight:700;letter-spacing:.08em;color:var(--ide-muted)}
+.compiler-header-panel>:is(button,.page-brightness),.compiler-header-panel .page-brightness>button{display:flex!important;align-items:center;justify-content:space-between;gap:10px;width:100%;height:auto;min-height:38px;margin:0;padding:9px 10px;border:0;border-radius:7px;background:var(--ide-panel);color:var(--ide-text);text-align:left;white-space:nowrap;font:12px/1.5 system-ui;cursor:pointer}
+.compiler-header-panel [hidden]{display:none!important}.compiler-header-panel .page-brightness{padding:0;display:block!important}.compiler-header-panel .page-brightness-panel{position:static;width:auto;max-width:none;box-sizing:border-box;margin:4px 0 8px;box-shadow:none}
+.compiler-header-panel .global-controls-help kbd{margin-left:auto}.compiler-header-palettes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:4px 7px 8px}
+.compiler-header-palettes button{position:relative;display:grid;justify-items:center;gap:5px;padding:8px 2px;border:1px solid transparent;border-radius:7px;background:var(--ide-panel);color:var(--ide-text);font:9px/1.5 system-ui;cursor:pointer}
+.compiler-header-palettes .palette-swatch{display:block;width:18px;height:18px;border-radius:50%}
+.compiler-header-palettes button[aria-checked="true"]{border-color:var(--ide-accent);background:color-mix(in srgb,var(--ide-accent) 22%,var(--ide-panel));font-weight:700}
+.compiler-header-palettes button[aria-checked="true"]::after{content:'';position:absolute;bottom:2px;width:14px;height:2px;background:var(--ide-accent)}
+.oracle-ide-page .ide-header-controls>.compiler-header-fullscreen{width:38px;padding:0;font-size:18px}
+.oracle-ide-page .ide-header-controls>.profile-menu .avatar-button{width:36px;height:36px}
+@media(max-width:1100px){.oracle-ide-page .ide-topbar{gap:14px}.oracle-ide-page .ide-brand{min-width:190px}.oracle-ide-page .ide-brand strong{font-size:11px}}
+@media(max-width:760px){.oracle-ide-page .ide-topbar{gap:10px;padding:12px 0}.oracle-ide-page .ide-brand{flex:1;min-width:180px}.oracle-ide-page .ide-header-controls{flex:1 1 100%;justify-content:flex-start;gap:7px;flex-wrap:wrap}.oracle-ide-page .ide-topbar>.ide-connection{order:3;flex:1 1 100%;max-width:none;padding-top:8px;border-top:1px solid var(--ide-border)!important}.oracle-ide-page .compiler-header-menu>summary{padding:0 11px}.compiler-header-panel{right:auto;left:0}.compiler-appearance-menu .compiler-header-panel{left:auto;right:0}}
+
+/* Table disclosures show column names without replacing worksheet text. */
+.object-column-list{list-style:none;margin:2px 0 6px;padding:0 8px 0 31px;color:var(--ide-text)}.object-column-list[hidden]{display:none!important}.object-column-item{display:flex;align-items:center;gap:9px;min-height:28px;padding:3px 5px;font-size:11px;overflow-wrap:anywhere}.object-column-icon{flex-shrink:0;color:var(--ide-accent);font-size:15px}.object-column-chevron{display:inline-grid;place-items:center;width:12px;flex:0 0 12px;color:var(--ide-muted);font-size:14px}.object-columns-status{padding:5px;color:var(--ide-muted);font-size:11px;line-height:1.6}.object-table-branch .object-tree-item{display:flex;align-items:center;gap:7px}.object-tree-item.selected{border-left:3px solid var(--ide-accent);background:color-mix(in srgb,var(--ide-accent) 22%,var(--ide-panel));color:var(--ide-text)}.object-tree-item:not(.selected):hover{background:color-mix(in srgb,var(--ide-accent) 10%,var(--ide-panel));color:var(--ide-text)}.object-tree-item:focus-visible{outline:2px solid var(--ide-accent);outline-offset:1px}
+
+.today-statement-counts{display:inline-flex;align-items:center;gap:7px;font:11px/1.4 system-ui;color:var(--ide-muted);white-space:nowrap}.today-statement-counts[hidden]{display:none!important}.today-count-label{margin-right:3px;font-weight:500}.today-statement-counts b{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid var(--ide-border);border-radius:7px;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}.today-statement-counts .today-success{background:color-mix(in srgb,var(--status-success) 9%,var(--ide-panel));color:var(--status-success);border-color:color-mix(in srgb,var(--status-success) 30%,var(--ide-border))}.today-statement-counts .today-failed{background:color-mix(in srgb,var(--status-error) 9%,var(--ide-panel));color:var(--status-error);border-color:color-mix(in srgb,var(--status-error) 30%,var(--ide-border))}.today-count-caption{font-weight:400}
+/* Keep full-screen actions in the existing terminal header. */
+.terminal-frame .terminal-titlebar{height:auto;min-height:44px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-block:8px}.terminal-titlebar>.ide-exit-fullscreen{position:static;margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:6px 11px;border:1px solid var(--ide-border);border-radius:8px;background:var(--ide-panel-2);color:var(--ide-text);font:500 11px/1.4 system-ui;box-shadow:none;white-space:nowrap;flex-shrink:0}.terminal-titlebar>.ide-exit-fullscreen:hover{border-color:var(--ide-accent);background:color-mix(in srgb,var(--ide-accent) 12%,var(--ide-panel))}.terminal-titlebar>.ide-exit-fullscreen:focus-visible{outline:2px solid var(--ide-accent);outline-offset:2px}.terminal-titlebar>.ide-exit-fullscreen[hidden]{display:none!important}.terminal-titlebar .today-statement-counts{margin-left:auto}.terminal-titlebar .today-count-caption{font-size:10px}@media(max-width:900px){.terminal-titlebar .today-count-caption{display:none}}
+
+/* SQLCL surfaces and painted-input placeholders follow the selected theme. */
+html[data-theme] .terminal-frame .terminal-main-title,html[data-theme] .terminal-frame .terminal-oracle-badge,html[data-theme] .sqlplus-toolbar-check{color:var(--ide-text)}html[data-theme] .terminal-input-wrap{background:var(--ide-panel-2);border-color:var(--ide-border)}html[data-theme] .terminal-input-wrap:focus-within{border-color:var(--ide-accent)}html[data-theme] .terminal-input-wrap>textarea::placeholder{color:var(--ide-muted)!important;-webkit-text-fill-color:var(--ide-muted);opacity:1}html[data-theme] .terminal-prompt>label{background:color-mix(in srgb,var(--ide-accent) 10%,var(--ide-panel));color:var(--ide-text);border-color:var(--ide-border)}
+
+html[data-theme] .terminal-frame .sqlplus-toolbar-check{background:var(--ide-panel-2)!important;border-color:var(--ide-border)!important;color:var(--ide-text)!important}html[data-theme] .terminal-frame .sqlplus-toolbar-check:hover{background:color-mix(in srgb,var(--ide-accent) 10%,var(--ide-panel))!important;border-color:var(--ide-accent)!important;color:var(--ide-text)!important}
+
+/* Readable SQLCL type and syntax colors on light surfaces. */
+html[data-theme="light"] .terminal-frame{--sqlcl-keyword:#005a9c;--sqlcl-muted:#52647d;--sqlcl-string:#16703c;--sqlcl-number:#a54800}
+html[data-theme="light"] .terminal-frame .syntax-color-legend,html[data-theme="light"] .terminal-frame .terminal-execution-time{color:var(--sqlcl-muted)}
+html[data-theme="light"] .terminal-frame .syntax-color-legend .sql-keyword,html[data-theme="light"] .terminal-frame .terminal-command .sql-keyword,html[data-theme="light"] .terminal-frame #terminalInputHighlight .sql-keyword{color:var(--sqlcl-keyword)}
+html[data-theme="light"] .terminal-frame .sql-comment{color:var(--sqlcl-muted)}
+html[data-theme="light"] .terminal-frame .syntax-color-legend .sql-string,html[data-theme="light"] .terminal-frame #terminalInputHighlight .sql-string{color:var(--sqlcl-string)}
+html[data-theme="light"] .terminal-frame .syntax-color-legend .sql-number,html[data-theme="light"] .terminal-frame #terminalInputHighlight .sql-number{color:var(--sqlcl-number)}
+html[data-theme="light"] .terminal-frame #terminalInput::placeholder{color:var(--sqlcl-muted)!important;-webkit-text-fill-color:var(--sqlcl-muted);opacity:1}
+html[data-theme="light"] .terminal-frame .tool-button,html[data-theme="light"] .terminal-frame .sqlplus-toolbar-check{color:var(--ide-text)}
+
+.terminal-titlebar>.ide-fullscreen-theme{position:static;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 11px;border:1px solid var(--ide-border);border-radius:8px;background:var(--ide-panel-2);color:var(--ide-text);font:500 11px/1.4 system-ui;white-space:nowrap;cursor:pointer;flex-shrink:0}.terminal-titlebar>.ide-fullscreen-theme[hidden]{display:none!important}.terminal-titlebar>.ide-fullscreen-theme:hover{border-color:var(--ide-accent);background:color-mix(in srgb,var(--ide-accent) 12%,var(--ide-panel))}.terminal-titlebar>.ide-fullscreen-theme:focus-visible{outline:2px solid var(--ide-accent);outline-offset:2px}
+
+/* SQL token categories differ by color, with a uniform stroke weight. */
+html[data-theme] .oracle-ide-page :is(.terminal-command, #terminalInputHighlight, .terminal-input-wrap textarea, .code-highlight, .code-editor textarea, .history-syntax) {
+  font-weight: 700;
+}
+html[data-theme] .oracle-ide-page :is(.terminal-command, #terminalInputHighlight, .code-highlight, .syntax-color-legend, .history-syntax) :is(.sql-keyword, .sql-string, .sql-number, .sql-comment, .history-syntax-keyword, .history-syntax-string, .history-syntax-number, .history-syntax-comment) {
+  font-family: inherit;
+  font-weight: 700;
+  font-style: normal;
+}
+
+/* Compiler typography is bundled here because this asset is served by the portal. */
+/* Compiler readability: scoped to light mode to preserve the approved dark theme. */
+html[data-theme="light"] body.oracle-ide-page {
+  --compiler-ui-font: "Segoe UI", Arial, sans-serif;
+  --compiler-code-font: Consolas, "Cascadia Code", monospace;
+  font-family: var(--compiler-ui-font);
+}
+html[data-theme="light"] .oracle-ide-page :is(button, select, input, .terminal-titlebar, .terminal-toolbar, .database-navigator, .terminal-foot) {
+  font-family: var(--compiler-ui-font);
+}
+html[data-theme="light"] .oracle-ide-page :is(.navigator-select, .navigator-search input, .object-group-toggle, .object-tree-item) {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ide-text);
+}
+html[data-theme="light"] .oracle-ide-page :is(.navigator-label, .navigator-schema-label, .navigator-footer, .terminal-foot, .syntax-color-legend, .terminal-titlebar small) {
+  font-family: var(--compiler-ui-font);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.5;
+  color: var(--ide-text);
+}
+html[data-theme="light"] .oracle-ide-page :is(.navigator-heading, .terminal-main-title) {
+  font-family: var(--compiler-ui-font);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ide-text);
+}
+html[data-theme="light"] .oracle-ide-page :is(.terminal-output, .terminal-command, .terminal-table, .terminal-prompt label, .terminal-input-wrap textarea, #terminalInputHighlight) {
+  font-family: var(--compiler-code-font);
+  letter-spacing: 0;
+}
+html[data-theme="light"] .oracle-ide-page .terminal-table th {
+  color: var(--ide-text);
+  font-weight: 600;
+}
+html[data-theme="light"] .oracle-ide-page .terminal-foot {
+  background: var(--ide-panel-2);
+  border-color: var(--ide-border);
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+html[data-theme="light"] .oracle-ide-page .terminal-foot > span {
+  color: var(--ide-text);
+}
+html[data-theme="light"] .oracle-ide-page .navigator-search input::placeholder {
+  color: var(--ide-muted);
+  opacity: 1;
+}
+
+/* A modest weight increase across compiler text in both color modes. */
+html[data-theme] body.oracle-ide-page {
+  font-weight: 500;
+}
+html[data-theme] body.oracle-ide-page :is(p, small, label, input, select, textarea, td, dt, dd, output, .terminal-output, .terminal-foot, .navigator-footer, .navigator-label, .navigator-schema-label, .navigator-connection, .syntax-color-legend, .terminal-execution-time) {
+  font-weight: 500;
+}
+html[data-theme] body.oracle-ide-page :is(button, .tool-button, .icon-button, .object-group-toggle, .object-tree-item, .navigator-select, .navigator-search input, .sqlplus-toolbar-check, .ide-back-link, .ide-nav-item, .terminal-foot button) {
+  font-weight: 600;
+}
+html[data-theme] body.oracle-ide-page :is(h1, h2, h3, h4, strong, b, th, .navigator-heading, .terminal-main-title) {
+  font-weight: 700;
+}
+/* Keep the native caret and every highlighted token at the same weight. */
+html[data-theme] body.oracle-ide-page :is(.terminal-command, #terminalInputHighlight, .terminal-input-wrap textarea, .code-highlight, .code-editor textarea, .history-syntax) {
+  font-weight: 700;
+}
+
+/* Nested control labels and placeholder text share their control's readable weight. */
+html[data-theme] body.oracle-ide-page :is(.database-navigator, .terminal-toolbar, .terminal-titlebar, .terminal-foot, .compiler-actions) :is(button, select, input, option) {
+  font-weight: 600;
+}
+html[data-theme] body.oracle-ide-page :is(button, .tool-button, .icon-button) :is(span, small) {
+  font-weight: inherit;
+}
+html[data-theme] body.oracle-ide-page .database-navigator :is(.object-column-item, .object-columns-status, .navigator-refresh-option) {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-weight: 600;
+}
+html[data-theme] body.oracle-ide-page .navigator-search input::placeholder {
+  font-family: inherit;
+  font-weight: 600;
+  opacity: 1;
+}
+
+/* Keep compact checkbox labels and full-screen actions as clear as other controls. */
+html[data-theme] body.oracle-ide-page .terminal-frame :is(.sqlplus-toolbar-check, .plsql-toolbar-check, .ide-exit-fullscreen, .ide-fullscreen-theme),
+html[data-theme] body.oracle-ide-page .compiler-view .plsql-toolbar-check {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-weight: 700;
+}
+html[data-theme] body.oracle-ide-page .terminal-frame :is(.sqlplus-toolbar-check, .ide-exit-fullscreen, .ide-fullscreen-theme) :is(span, small) {
+  font-weight: inherit;
+}
+
+/* Result data and feedback need the same readable strokes as SQL input. */
+html[data-theme] body.oracle-ide-page :is(.terminal-output, .result-card) :is(.terminal-table th, .terminal-table td, .result-table th, .result-table td, .terminal-output-text, .terminal-success, .terminal-error, .result-output) {
+  font-weight: 700;
+}
+html[data-theme] body.oracle-ide-page :is(.terminal-execution-time, .result-runtime, .result-meta) {
+  font-weight: 600;
+}
+
+/* The legend includes uncolored identifiers and uses the same weight as SQL. */
+html[data-theme] body.oracle-ide-page .syntax-color-legend { font-weight: 600; }
+html[data-theme] body.oracle-ide-page .syntax-color-legend b { font-weight: 700; }
+html[data-theme] body.oracle-ide-page .syntax-color-legend .sql-identifier { color: var(--ide-text); }
+/* A more vivid blue for light surfaces, including the legend and both editors. */
+html[data-theme="light"] .terminal-frame { --sqlcl-keyword: #0066cc; }
+html[data-theme="light"] body.oracle-ide-page .code-editor .sql-keyword { color: #0066cc; }
+
+/* Connection presets stay on one accessible, horizontally scrolling row. */
+html[data-theme] .oracle-ide-page .connect-presets {
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: auto;
+  scrollbar-color: var(--ide-muted) var(--ide-panel-2);
+  background: var(--ide-panel-2);
+  border-color: var(--ide-border);
+  color: var(--ide-text);
+}
+html[data-theme] .oracle-ide-page .connect-presets > * { flex: 0 0 auto; white-space: nowrap; }
+html[data-theme] .oracle-ide-page .connect-presets .preset-label { color: var(--ide-text); }
+html[data-theme] .oracle-ide-page .connect-presets .preset-btn {
+  background: var(--ide-panel); color: var(--ide-text); border-color: var(--ide-border);
+}
+html[data-theme] .oracle-ide-page .connect-presets .preset-btn:hover {
+  background: color-mix(in srgb, var(--ide-accent) 12%, var(--ide-panel)); border-color: var(--ide-accent);
+}
+html[data-theme] .oracle-ide-page .connect-presets:focus-visible,
+html[data-theme] .oracle-ide-page .connect-presets .preset-btn:focus-visible {
+  outline: 2px solid var(--ide-accent); outline-offset: -2px;
+}
+html[data-theme] .oracle-ide-page .connect-presets::-webkit-scrollbar { height: 10px; }
+html[data-theme] .oracle-ide-page .connect-presets::-webkit-scrollbar-track { background: var(--ide-panel-2); }
+html[data-theme] .oracle-ide-page .connect-presets::-webkit-scrollbar-thumb { background: var(--ide-muted); border: 2px solid var(--ide-panel-2); border-radius: 6px; }
+
+/* Match toolbar actions and font controls to the existing Clean code height. */
+html[data-theme] body.oracle-ide-page .sqlplus-toolbar :is(.tool-button, .sqlplus-toolbar-check) {
+  box-sizing: border-box;
+  height: 24px;
+  min-height: 24px;
+  padding-block: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.terminal-titlebar>.ide-fullscreen-connection{position:static;margin-left:auto;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 11px;border:1px solid var(--ide-border);border-radius:8px;background:var(--ide-panel-2);color:var(--ide-text);font:500 11px/1.4 system-ui;white-space:nowrap;cursor:pointer;flex-shrink:0}
+.terminal-titlebar>.ide-fullscreen-connection[hidden]{display:none!important}
+.terminal-titlebar>.ide-fullscreen-connection:hover{border-color:var(--ide-accent);background:color-mix(in srgb,var(--ide-accent) 12%,var(--ide-panel))}
+.terminal-titlebar>.ide-fullscreen-connection:focus-visible{outline:2px solid var(--ide-accent);outline-offset:2px}
+.terminal-titlebar>.ide-fullscreen-connection:disabled{opacity:.55;cursor:wait}
+.terminal-titlebar>.ide-fullscreen-connection:not([hidden])+.ide-exit-fullscreen{margin-left:0}
+
+/* Connection actions share paired status colors in both themes. */
+:root{--ide-disconnect-text:#ffb2bc;--ide-disconnect-surface:#38202b;--ide-disconnect-border:#ff647d;--ide-offline-dot:#dc3545;--ide-connecting-dot:#f2c94c}
+html[data-theme="light"]{--ide-disconnect-text:#a51d35;--ide-disconnect-surface:#fff0f2;--ide-disconnect-border:#ba2943;--ide-offline-dot:#c5223b;--ide-connecting-dot:#946400}
+html[data-theme] body.oracle-ide-page .terminal-titlebar>.ide-fullscreen-connection[data-connected="true"]{background:var(--ide-panel-2);color:var(--ide-disconnect-text);border-color:var(--ide-disconnect-border)}
+html[data-theme] body.oracle-ide-page .terminal-titlebar>.ide-fullscreen-connection[data-connected="true"]:is(:hover,:focus-visible){background:var(--ide-disconnect-surface);color:var(--ide-disconnect-text)}
+.terminal-titlebar>.ide-fullscreen-connection-indicator{display:inline-block;width:8px;height:8px;flex:0 0 8px;border-radius:50%;margin-left:auto;background:var(--ide-offline-dot)}
+.terminal-titlebar>.ide-fullscreen-connection-indicator[data-state="connected"]{background:var(--ide-green);box-shadow:0 0 9px color-mix(in srgb,var(--ide-green) 35%,transparent)}
+.terminal-titlebar>.ide-fullscreen-connection-indicator[data-state="connecting"]{background:var(--ide-connecting-dot)}
+.terminal-titlebar>.ide-fullscreen-connection-indicator[hidden]{display:none!important}
+.terminal-titlebar>.ide-fullscreen-connection-indicator+.ide-fullscreen-connection{margin-left:0}

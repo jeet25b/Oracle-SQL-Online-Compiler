@@ -50,7 +50,7 @@ class DailyTaskWorkflowTests(TestCase):
         token = self.preview()
         response = self.client.post("/portal/daily-tasks/", {
             "action": "commit_import", "stage_token": token, "questions-TOTAL_FORMS": "2", "questions-INITIAL_FORMS": "2",
-            "questions-0-selected": "on", "questions-0-title": "Edited title", "questions-0-instructions": "Edited instructions",
+            "questions-0-marks": "1", "questions-0-selected": "on", "questions-0-title": "Edited title", "questions-0-instructions": "Edited instructions",
             "questions-0-general_instructions": "Use SQL syntax and explain your answer.",
             "questions-0-starter_sql": "SELECT * FROM emp;", "questions-0-tags": "joins", "questions-0-hint": "Check EMP",
             "questions-0-sample_schema": "CREATE TABLE emp (id NUMBER);",
@@ -74,11 +74,11 @@ class DailyTaskWorkflowTests(TestCase):
         response = self.client.post("/portal/daily-tasks/", {
             "action": "commit_import", "stage_token": token,
             "questions-TOTAL_FORMS": "1", "questions-INITIAL_FORMS": "1",
-            "questions-0-selected": "on", "questions-0-title": "Unmapped draft",
+            "questions-0-marks": "1", "questions-0-selected": "on", "questions-0-title": "Unmapped draft",
             "questions-0-instructions": "Select employees",
         })
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(AssessmentDefinition.objects.filter(title="Unmapped draft").exists())
+        self.assertTrue(AssessmentDefinition.objects.filter(title="Practice").exists())
         self.assertFalse(Assignment.objects.exists())
 
     def test_prompt_splitting_is_explicit(self):
@@ -108,14 +108,16 @@ class DailyTaskWorkflowTests(TestCase):
     def test_late_answer_is_saved_and_tagged(self):
         task = self.task(due_at=timezone.now() - timedelta(minutes=1), late_policy="allow")
         self.login_student()
-        self.assertEqual(self.submit(task).status_code, 200)
+        from unittest.mock import patch
+        with patch("workbench.assessment_sandbox.typed_assessment_run"):
+            self.assertEqual(self.submit(task).status_code, 200)
         self.assertTrue(Submission.objects.get().is_late)
         self.assertContains(self.client.get("/portal/daily-tasks/"), "Late submission")
 
     def test_deep_link_and_context_feed(self):
         task = self.task(starter_sql="SELECT", hint="Try EMP", sample_schema="EMP(ID NUMBER)")
         self.login_student()
-        self.assertContains(self.client.get("/portal/daily-tasks/"), f"dailyTask={task.pk}")
+        self.assertContains(self.client.get("/portal/daily-tasks/"), f"/portal/sandbox/daily_task/{task.pk}/")
         item = self.client.get("/api/portal/daily-tasks/available").json()["tasks"][0]
         self.assertEqual(item["starterSql"], "SELECT")
         self.assertEqual(item["hint"], "Try EMP")
@@ -148,9 +150,10 @@ class DailyTaskWorkflowTests(TestCase):
         for index in range(200):
             for field in ("title", "instructions", "starter_sql", "tags", "hint", "sample_schema"):
                 data[f"questions-{index}-{field}"] = ""
-        data.update({"questions-0-selected": "on", "questions-0-title": "Keep this", "questions-0-instructions": "Find employees"})
+        data.update({"questions-0-marks": "1", "questions-0-selected": "on", "questions-0-title": "Keep this", "questions-0-instructions": "Find employees"})
         self.assertEqual(self.client.post("/portal/daily-tasks/", data).status_code, 302)
-        self.assertEqual(Assignment.objects.get().title, "Keep this")
+        self.assertEqual(AssessmentDefinition.objects.get().payload["questions"][0]["title"], "Keep this")
+        self.assertFalse(Assignment.objects.exists())
 
     def test_late_tag_applies_to_html_and_latest_sqlcl_routes(self):
         self.login_student()

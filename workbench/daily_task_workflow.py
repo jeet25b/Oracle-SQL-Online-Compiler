@@ -1,6 +1,7 @@
 """Staged imports, scheduling and teacher review for daily tasks."""
 import re
 from collections import Counter
+from decimal import Decimal
 
 from django import forms
 from django.core import signing
@@ -8,43 +9,56 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Assignment, Submission, AssessmentDefinition
+from .models import Assignment, DailyTaskAnswerDraft, Submission, AssessmentDefinition
 
 
-SCHEDULE_FIELDS = ("start_at", "due_at", "late_policy")
+SCHEDULE_FIELDS = ("start_at", "due_at", "late_until", "late_policy", "duration_minutes")
 
 
 class ScheduleForm(forms.Form):
     start_at = forms.DateTimeField(required=False, label="Release at", widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
     due_at = forms.DateTimeField(required=False, label="Deadline", widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
+    late_until = forms.DateTimeField(required=False, label="Late submission cutoff", help_text="Optional final date/time. Submissions lock after this time.", widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
+    duration_minutes = forms.IntegerField(required=False, min_value=1, max_value=600, label="Time limit (minutes)", help_text="Optional time allowed per student. Leave blank for no time limit.")
     late_policy = forms.ChoiceField(choices=Assignment._meta.get_field("late_policy").choices, initial="allow")
 
     def clean(self):
         data = super().clean()
-        start, due = data.get("start_at"), data.get("due_at")
+        start, due, late_until = data.get("start_at"), data.get("due_at"), data.get("late_until")
         if start and due and due <= start:
             self.add_error("due_at", "Deadline must be after release time.")
+        if due and late_until and late_until < due:
+            self.add_error("late_until", "Late submission cutoff must be on or after the deadline.")
+        if late_until and not due:
+            self.add_error("due_at", "Set a deadline before adding a late submission cutoff.")
         return data
 
 
 class PreviewQuestionForm(forms.Form):
-    field_order = ("selected", "title", "general_instructions", "instructions", "starter_sql", "grading_mode", "expected_sql", "verification_sql", "tags", "hint", "sample_schema")
+    field_order = ("selected", "title", "general_instructions", "instructions", "marks", "grading_mode", "expected_sql", "verification_sql", "tags", "hint", "sample_schema")
+    marks = forms.DecimalField(required=True, initial=Decimal("1"), min_value=Decimal("0.01"), max_digits=7, decimal_places=2, label="Marks", widget=forms.NumberInput(attrs={"min": "0.01", "step": "0.01"}))
     grading_mode = forms.ChoiceField(required=False, choices=Assignment.GradingMode.choices, initial="manual", label="Grading method")
     expected_sql = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), max_length=200000, label="Reference SQL answer")
 
     verification_sql = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), max_length=200000, label="Verification SQL / test calls (required for stored programs and triggers)")
+    starter_sql = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), max_length=200000, label="Starter SQL")
     selected = forms.BooleanField(required=False, initial=True, label="Include")
     title = forms.CharField(max_length=200, required=False)
     general_instructions = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), max_length=200000, label="Instructions")
     instructions = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 4}), max_length=200000, label="Question")
-    starter_sql = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), max_length=200000)
     tags = forms.CharField(required=False, max_length=300)
     hint = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}), max_length=20000)
     sample_schema = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), max_length=100000, label="Sample schema SQL / notes")
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.is_bound and not self.data.get(self.add_prefix("selected")):
+            self.fields["marks"].required = False
+
     def clean(self):
         data = super().clean()
         data["grading_mode"] = data.get("grading_mode") or "manual"
+        marks = data.get("marks")
         if data.get("selected"):
             if data["grading_mode"] != "manual" and not data.get("expected_sql", "").strip():
                 self.add_error("expected_sql", "Add a reference SQL answer for automatic grading.")
@@ -87,11 +101,13 @@ def stage_import(user, data):
         instructions, starter = split_prompt(question)
         starter = record.get("starter_sql") or starter
         rows.append({"selected": True, "title": data["title"] if len(data["questions"]) == 1 else f"{data['title'][:185]} · {index}",
+                     "marks": record.get("marks") or "1",
                      "instructions": instructions, "general_instructions": data.get("general_instructions", ""), "starter_sql": starter, "tags": data.get("tags", ""),
                      "hint": data.get("hint", ""), "sample_schema": data.get("sample_schema", ""),
                      "grading_mode": data.get("grading_mode") or "manual", "expected_sql": record.get("expected_sql") or data.get("expected_sql", ""), "verification_sql": record.get("verification_sql") or data.get("verification_sql", "")})
     preview = PreviewFormSet(initial=rows, prefix="questions")
     preview.task_title = data["title"]
+    preview.total_marks = sum((Decimal(str(row.get("marks") or "1")) for row in rows), Decimal("0"))
     return token, preview
 
 
@@ -110,11 +126,12 @@ def commit_import(request, classes):
     selected = [form.cleaned_data for form in formset if form.cleaned_data.get("selected")]
     if not selected:
         return formset, "Select at least one question to save."
-    questions = [{key: value for key, value in row.items() if key != "selected"} for row in selected]
+    questions = [{key: (str(value) if key == "marks" else value) for key, value in row.items() if key != "selected"} for row in selected]
+    total_marks = sum((Decimal(question["marks"]) for question in questions), Decimal("0"))
     with transaction.atomic():
         AssessmentDefinition.objects.create(
             kind="daily", title=stage.get("title") or questions[0]["title"], created_by=request.user,
-            payload={**questions[0], **schedule.cleaned_data, "questions": questions},
+            payload={**questions[0], **schedule.cleaned_data, "questions": questions, "total_marks": str(total_marks)},
         )
     return None, ""
 
@@ -123,9 +140,67 @@ def submission_window_error(task, now=None):
     now = now or timezone.now()
     if task.start_at and now < task.start_at:
         return "This task has not been released yet."
-    if task.late_policy == "lock" and task.due_at and now > task.due_at:
+    cutoff = task.late_until or (task.due_at if task.late_policy == "lock" else None)
+    if cutoff and now > cutoff:
         return "The deadline has passed. Submissions are locked."
     return ""
+
+
+def assessment_time_limit_error(item, kind, user, now=None):
+    """Return an error when the student's per-attempt assessment timer has expired."""
+    now = now or timezone.now()
+    duration = getattr(item, "duration_minutes", None)
+    if not duration:
+        return ""
+    if kind == "test":
+        from .models import TestAttempt
+        attempt = TestAttempt.objects.filter(test=item, student=user).only("started_at").first()
+        started_at = attempt.started_at if attempt else None
+    else:
+        started_at = daily_task_started_at(item, user)
+    if not started_at:
+        return "Open this task or test in its sandbox to start the time limit before saving or submitting."
+    if (now - started_at).total_seconds() >= duration * 60:
+        return "The time limit has expired. Your answer can no longer be saved or submitted."
+    return ""
+
+
+def daily_task_mappings(item):
+    """Questions mapped from the same task to the same class/lab share one timer."""
+    if item.assessment_id:
+        return Assignment.objects.filter(
+            assessment_id=item.assessment_id,
+            class_section_id=item.class_section_id,
+            lab_id=item.lab_id,
+        )
+    return Assignment.objects.filter(pk=item.pk)
+
+
+def daily_task_started_at(item, user):
+    timestamps = list(DailyTaskAnswerDraft.objects.filter(
+        assignment__in=daily_task_mappings(item), student=user, started_at__isnull=False,
+    ).values_list("started_at", flat=True))
+    return min(timestamps) if timestamps else None
+
+
+def start_daily_task_timer(item, user, now=None):
+    """Persist the same start time on every question in one class/lab task."""
+    if not item.duration_minutes:
+        return None
+    now = now or timezone.now()
+    assignments = list(daily_task_mappings(item).order_by("pk"))
+    existing = list(DailyTaskAnswerDraft.objects.filter(
+        assignment__in=assignments, student=user, started_at__isnull=False,
+    ).values_list("started_at", flat=True))
+    started_at = min(existing) if existing else now
+    for assignment in assignments:
+        draft, created = DailyTaskAnswerDraft.objects.get_or_create(
+            assignment=assignment, student=user, defaults={"started_at": started_at},
+        )
+        if not draft.started_at:
+            draft.started_at = started_at
+            draft.save(update_fields=("started_at",))
+    return started_at
 
 
 def late_submission(task, now):
@@ -183,6 +258,10 @@ def review_context(request, classes):
     sort_dir = "asc" if request.GET.get("review_dir") == "asc" else "desc"
     ordering = sort_fields[sort_key] if sort_dir == "asc" else "-" + sort_fields[sort_key]
     page = Paginator(submissions.order_by(ordering, "-pk"), 30).get_page(request.GET.get("review_page"))
+    from .models import AuditEvent
+    for submission in page:
+        submission.grading_history = list(AuditEvent.objects.filter(action="assessment_grade_revision",
+            target=f"submission:{submission.pk}").select_related("actor").order_by("-pk")[:10])
     from .models import CompilerQueryHistory
     for submission in page:
         submission.answer_version = (submission.last_attempt_at or submission.submitted_at).isoformat()

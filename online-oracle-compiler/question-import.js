@@ -44,9 +44,10 @@
           list.append(row);
         }
         [...list.querySelectorAll(selector)].forEach((row,index) => { const number=row.querySelector('span'); if(number) number.textContent=(cardStyle ? 'Question #' : '')+String(index+1)+(cardStyle ? '' : '.'); });
+        list.dispatchEvent(new Event('input', {bubbles:true}));
         if (parsed) parsed.value = '1';
         const answers = records.filter(record => record.expected_sql?.trim()).length;
-        if (status) status.textContent = `${records.length} questions and ${answers} reference SQL answers extracted. Review and edit the fields below before saving.`;
+        if (status) status.textContent = `${records.length} questions and ${answers} reference SQL answers extracted. Each question starts with ${form.querySelector('[name="default_question_marks"]')?.value || '1'} mark(s); adjust marks per question below before saving.`;
       } catch (error) {
         if (error.name === 'AbortError') return;
         if (status) status.textContent = error.message || 'Could not read that question file.';

@@ -24,8 +24,18 @@
     }
   });
 
-  if (togglePassword) togglePassword.hidden = true;
   password.type = 'password';
+  if (togglePassword) {
+    togglePassword.hidden = false;
+    togglePassword.addEventListener('click', () => {
+      const visible = password.type === 'password';
+      password.type = visible ? 'text' : 'password';
+      togglePassword.setAttribute('aria-pressed', String(visible));
+      const label = visible ? 'Hide password' : 'Show password';
+      togglePassword.setAttribute('aria-label', label);
+      togglePassword.setAttribute('data-theme-tooltip', label);
+    });
+  }
 
   function csrfToken() {
     const cookie = document.cookie.split('; ').find((part) => part.startsWith('ora_csrf='));
@@ -177,6 +187,9 @@
     event.preventDefault();
     registerForm.reset();
     registerRole.value = role;
+    const enrollment = document.querySelector('#registerEnrollmentNumber');
+    enrollment.disabled = role !== 'student';
+    document.querySelector('#studentEnrollmentField').hidden = enrollment.disabled;
     document.querySelector('#registerTitle').textContent = role === 'teacher' ? 'Register as a teacher' : 'Create your student account';
     document.querySelector('#registerIntro').textContent = role === 'teacher'
       ? 'Teacher registrations are reviewed by an administrator. You can sign in after approval.'

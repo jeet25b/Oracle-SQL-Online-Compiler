@@ -9,6 +9,7 @@ html[data-theme] .professional-ui :is(input,textarea)::placeholder{color:var(--u
 html[data-theme] .professional-ui :is(button,input,select,textarea):disabled{color:var(--ui-muted);background:var(--ui-surface-2);cursor:not-allowed}
 html[data-theme] .professional-ui :is(button,a,[role=button],summary){transform:none;transform-style:flat;text-shadow:none}
 .professional-ui .workspace-icon{width:19px;height:19px;flex:0 0 19px;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.professional-ui .metric-icon .workspace-icon{display:block!important;width:22px!important;height:22px!important;min-width:22px;visibility:visible!important;opacity:1!important;stroke:currentColor!important}
 .professional-ui :is(a,button)[data-icon]{display:inline-flex;align-items:center;gap:9px}
 .professional-ui .skip-link{position:fixed;z-index:2147483000;top:-100px;left:16px;padding:12px 18px;border:2px solid var(--ui-accent);border-radius:8px;background:var(--ui-surface);color:var(--ui-text)}
 .professional-ui .skip-link:focus{top:12px}
@@ -42,7 +43,7 @@ html[data-theme] .professional-ui :is(.daily-button,.test-primary-button,.academ
 .professional-ui :is(.ui-secondary-action,.ui-view-tabs a):is(:hover,:focus-visible){background:color-mix(in srgb,var(--ui-accent) 10%,var(--ui-surface));color:var(--ui-text);border-color:var(--ui-accent)}
 .professional-ui .ui-primary-action:is(:hover,:focus-visible){background:var(--ui-accent);color:var(--ui-on-accent);box-shadow:inset 0 0 0 1px var(--ui-on-accent)}
 .professional-ui .ui-view-tabs a[aria-current=page],.professional-ui .ui-view-tabs a[aria-current=page]:is(:hover,:focus-visible){border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 23%,var(--ui-surface));color:var(--ui-text);box-shadow:inset 3px 0 0 var(--ui-accent)}
-.professional-ui .ui-muted{color:var(--ui-muted);font-weight:400;font-size:13px}
+.professional-ui .ui-muted{color:var(--ui-muted);font-weight:500;font-size:13px}
 .professional-ui .ui-setup-details>summary{cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;font-weight:600;color:var(--ui-text)}
 .professional-ui .ui-setup-details:not([open])>:not(summary){display:none!important}
 .professional-ui .ui-setup-details[open]>:not(summary){margin-top:16px}
@@ -93,3 +94,27 @@ html[data-theme] .professional-ui :is(.activity-table,.history-table,.attendance
 html[data-theme] .professional-ui button.workspace-menu-button{display:none}
 html[data-theme] .professional-ui .metric-icon{background:color-mix(in srgb,var(--ui-accent) 12%,var(--ui-surface));color:var(--ui-accent);border:1px solid color-mix(in srgb,var(--ui-accent) 22%,var(--ui-border))}
 @media(max-width:760px){html[data-theme] .professional-ui button.workspace-menu-button{display:inline-flex}}
+
+/* Collapsible navigation groups keep long teaching/learning menus manageable. */
+.sidebar-nav-group{margin:0;min-width:0}.sidebar-nav-group>summary.side-link{list-style:none;cursor:pointer;user-select:none;color:var(--ui-text);background:transparent}.sidebar-nav-group>summary::-webkit-details-marker{display:none}.sidebar-group-chevron{margin-left:auto;font-size:20px;line-height:1;transition:transform .15s}.sidebar-nav-group[open]>summary .sidebar-group-chevron{transform:rotate(90deg)}.sidebar-nav-group>summary.side-link:hover{background:color-mix(in srgb,var(--accent-strong) 9%,var(--ui-surface))}.sidebar-nav-group>summary.side-link.active{background:color-mix(in srgb,var(--accent-strong) 20%,var(--ui-surface));border-left:3px solid var(--accent-strong);color:var(--ui-text)}.sidebar-nav-group>summary:focus-visible{outline:2px solid var(--accent-strong);outline-offset:-2px}.sidebar-group-links{min-width:0}.sidebar-group-links .side-link{white-space:normal;overflow-wrap:anywhere}html[data-theme] .professional-ui.dashboard-page .sidebar{overflow-y:auto;overflow-x:hidden;max-height:100dvh;overscroll-behavior:contain}.sidebar-nav-group:not([open])>.sidebar-group-links{display:none}
+
+/* Teacher shortcuts remain one row, with local scrolling on smaller screens. */
+html[data-theme] .professional-ui .teacher-quick-actions {
+  flex-wrap: nowrap !important;
+  min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden;
+  padding-block: 3px 8px !important;
+  scrollbar-width: auto;
+  scrollbar-color: var(--ui-muted) var(--ui-surface);
+}
+html[data-theme] .professional-ui .teacher-quick-actions > a {
+  flex: 0 0 auto; white-space: nowrap;
+}
+html[data-theme] .professional-ui .teacher-quick-actions::-webkit-scrollbar { height: 10px; }
+html[data-theme] .professional-ui .teacher-quick-actions::-webkit-scrollbar-track { background: var(--ui-surface); }
+html[data-theme] .professional-ui .teacher-quick-actions::-webkit-scrollbar-thumb {
+  background: var(--ui-muted); border: 2px solid var(--ui-surface); border-radius: 6px;
+}
+
+/* Give focused action feedback breathing room below the portal header. */
+html[data-theme] .professional-ui .portal-action-message { scroll-margin-block: 100px 24px; }
+html[data-theme] .professional-ui .portal-action-message:focus { outline:2px solid var(--ui-accent); outline-offset:4px; }

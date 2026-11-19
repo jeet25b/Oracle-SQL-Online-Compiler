@@ -285,11 +285,16 @@ def execute_isolated(user, source, setup="", verification=""):
             raise GradingUnavailable("Temporary grading schema cleanup is pending. Please retry grading later.")
 
 
-def grade_question(user, question, candidate, setup=""):
+def grade_question(user, question, candidate, setup="", reference_cache=None):
     verification = getattr(question, "verification_sql", "") or ""
     try:
         validate_reference(question.expected_sql, verification, setup)
-        expected = execute_isolated(user, question.expected_sql, setup, verification)
+        cache_key = (question.expected_sql, verification, setup)
+        expected = reference_cache.get(cache_key) if reference_cache is not None else None
+        if expected is None:
+            expected = execute_isolated(user, question.expected_sql, setup, verification)
+            if reference_cache is not None:
+                reference_cache[cache_key] = expected
     except Exception as exc:
         raise GradingUnavailable("Reference execution could not be evaluated. Check the sample setup, verification SQL and grading service.") from exc
     if not candidate.strip():

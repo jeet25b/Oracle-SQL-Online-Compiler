@@ -1,0 +1,38 @@
+<details id="student-result-{{ attempt.pk }}" class="test-student-result" name="test-student-results" data-student-result>
+  <summary><strong>{{ attempt.student.get_full_name|default:attempt.student.username }}</strong> <span class="test-student-score">{% if attempt.score != None %}{{ attempt.score }} / {{ test.total_marks }}{% else %}Not graded{% endif %}</span> <small>{% if attempt.result_published_at %}Result published{% elif attempt.submitted_at %}Awaiting review{% else %}In progress{% endif %}</small>{% if attempt.pending_objection_count %}<small>{{ attempt.pending_objection_count }} objection(s) awaiting review</small>{% endif %}</summary>
+  {% if attempt.submitted_at %}
+  <p class="muted-note">Submitted {{ attempt.submitted_at|date:"M j, Y · g:i A" }}</p>
+  <form method="post" action="/portal/tests/" class="test-result-review" data-test-form>{% csrf_token %}
+    <input type="hidden" name="attempt_id" value="{{ attempt.pk }}">
+    {% for answer in attempt.review_answers %}
+    <section class="test-review-question">
+      <strong>{{ answer.question.position }}. {{ answer.question.prompt }}</strong>
+      <pre class="test-student-sql">{{ answer.answer|default:"No answer submitted" }}</pre>
+      <details class="test-reference-review"{% if answer.is_correct == False %} open{% endif %}><summary>Reference SQL</summary>
+        <label>Reference SQL<textarea name="reference_sql" rows="4" maxlength="200000" required form="reference-edit-{{ attempt.pk }}-{{ answer.question_id }}" spellcheck="false">{{ answer.question.expected_sql }}</textarea></label>
+        <div class="test-review-actions">
+          <button class="ui-secondary-action" type="submit" name="operation" value="save" form="reference-edit-{{ attempt.pk }}-{{ answer.question_id }}">Update reference SQL</button>
+          <button class="ui-secondary-action" type="submit" name="operation" value="reference" form="reference-edit-{{ attempt.pk }}-{{ answer.question_id }}">Save &amp; run reference</button>
+          <button class="ui-secondary-action" type="submit" name="operation" value="student" form="reference-edit-{{ attempt.pk }}-{{ answer.question_id }}">Save &amp; re-evaluate this student</button>
+          <button class="ui-secondary-action" type="submit" name="operation" value="all" form="reference-edit-{{ attempt.pk }}-{{ answer.question_id }}">Save &amp; re-evaluate all students</button>
+        </div>
+        <p class="muted-note">Re-evaluation executes every question's reference and submitted answer in fresh grading sandboxes. All students means submitted students in this class test. Proposed marks appear above the student responses; apply them after review.</p>
+        <p class="muted-note">Updates this question for all students in this class test. Existing marks stay unchanged; review marks separately if needed.</p>
+      </details>
+      {% if answer.reference_history %}<details><summary>Reference history</summary>{% for revision in answer.reference_history %}<p>{{ revision.created_at|date:"M j, Y · g:i A" }} · {{ revision.actor.get_full_name|default:revision.actor.username }}</p><pre class="test-student-sql">Before: {{ revision.details.before.sql }}
+After: {{ revision.details.after.sql }}</pre>{% endfor %}</details>{% endif %}
+      <label>Marks (out of {{ answer.question.marks }})<input type="number" name="score_{{ answer.question_id }}" min="0" max="{{ answer.question.marks }}" step="0.01" value="{{ answer.score|default_if_none:'' }}" required></label>
+      <label>Teacher feedback<textarea name="feedback_{{ answer.question_id }}" rows="2" maxlength="5000">{{ answer.feedback }}</textarea></label>
+      {% if answer.objection %}<div class="test-objection"><strong>Student objection</strong><p>{{ answer.objection }}</p><small>{{ answer.objection_at|date:"M j, Y · g:i A" }} · {% if answer.objection_reviewed_at %}Reviewed{% else %}Awaiting reply{% endif %}</small><label>Reply to objection<textarea name="objection_reply_{{ answer.question_id }}" rows="2" maxlength="5000">{{ answer.objection_reply }}</textarea></label></div>{% endif %}
+    </section>
+    {% endfor %}
+    <div class="test-review-actions"><button class="ui-secondary-action" name="action" value="review_test_result" type="submit">Save review</button><button class="ui-primary-action" name="action" value="publish_test_result" type="submit">Submit result to student</button></div>
+    <p class="muted-note">Save review keeps the result under teacher review. Submit result makes marks, feedback and objection replies visible to this student.</p>
+  </form>
+  {% for answer in attempt.review_answers %}<form id="reference-edit-{{ attempt.pk }}-{{ answer.question_id }}" method="post" action="/portal/tests/" data-test-form>{% csrf_token %}<input type="hidden" name="action" value="update_test_reference_sql"><input type="hidden" name="attempt_id" value="{{ attempt.pk }}"><input type="hidden" name="question_id" value="{{ answer.question_id }}"></form>{% endfor %}
+  {% if attempt.grading_history %}<details class="test-review-question"><summary>Grading history</summary>{% for revision in attempt.grading_history %}<article><strong>{{ revision.created_at|date:"M j, Y · g:i A" }} · {{ revision.details.event }}</strong><p>{{ revision.actor.get_full_name|default:revision.actor.username }}</p><details><summary>Before and after</summary><pre class="test-student-sql">Before: {{ revision.details.before }}
+After: {{ revision.details.after }}</pre></details></article>{% endfor %}</details>{% endif %}
+  {% if attempt.student.email %}<form method="post" action="/portal/tests/" data-test-form>{% csrf_token %}<input type="hidden" name="attempt_id" value="{{ attempt.pk }}"><button class="ui-secondary-action" name="action" value="email_single_student_result" type="submit">Email result</button></form>{% endif %}
+  <form method="post" action="/portal/tests/" data-test-form>{% csrf_token %}<input type="hidden" name="attempt_id" value="{{ attempt.pk }}"><button class="ui-secondary-action" name="action" value="toggle_full_duration" type="submit">{% if attempt.allow_full_duration %}Full duration enabled · use scheduled end time{% else %}Allow full test duration{% endif %}</button></form>
+  {% else %}<p class="muted-note">This student has not submitted the test yet.</p>{% endif %}
+</details>

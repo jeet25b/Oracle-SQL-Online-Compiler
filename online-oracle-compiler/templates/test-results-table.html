@@ -1,0 +1,11 @@
+<details class="test-tabular-report" open>
+  <summary>Tabular result report</summary>
+  <div class="test-report-controls"><button type="button" data-report-scroll="-1" aria-label="Scroll report left">← Left</button><button type="button" data-report-scroll="1" aria-label="Scroll report right">Right →</button><span class="test-report-help">Scroll horizontally to see all question marks and result details.</span></div>
+  <div class="test-report-scroll" role="region" aria-label="{{ test.title }} class result report" tabindex="0">
+    <table class="test-results-table">
+      <caption>{{ test.title }} · {{ test.class_section.display_label|default:test.course.name }} · Maximum marks: {{ test.total_marks }}</caption>
+      <thead><tr><th scope="col">No.</th><th scope="col">Student ID</th><th scope="col">Student name</th><th scope="col">Total / {{ test.total_marks }}</th><th scope="col">Percentage</th>{% for question in test.questions.all %}<th scope="col">Q{{ question.position }} / {{ question.marks }}</th>{% endfor %}<th scope="col">Result status</th><th scope="col">Submitted</th><th scope="col">Pending objections</th><th scope="col">Review</th></tr></thead>
+      <tbody>{% for attempt in test.attempts.all %}<tr><td>{{ forloop.counter }}</td><td>{{ attempt.student.student_number|default:attempt.student.username }}</td><th scope="row">{{ attempt.student.get_full_name|default:attempt.student.username }}</th><td><strong>{{ attempt.score|default_if_none:"—" }}</strong></td><td>{% if attempt.result_percentage != None %}{{ attempt.result_percentage }}%{% else %}—{% endif %}</td>{% for answer in attempt.review_answers %}<td>{{ answer.score|default_if_none:"—" }}</td>{% endfor %}<td>{% if attempt.result_published_at %}Published{% elif attempt.submitted_at %}Awaiting teacher publication{% else %}In progress{% endif %}</td><td>{{ attempt.submitted_at|date:"M j, Y · g:i A"|default:"Not submitted" }}</td><td>{{ attempt.pending_objection_count }}</td><td><a class="test-review-link" href="?view=results#student-result-{{ attempt.pk }}" data-review-attempt="{{ attempt.pk }}">Review student</a></td></tr>{% empty %}<tr><td colspan="{{ test.questions.count|add:'9' }}">No student attempts for this class mapping.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</details>

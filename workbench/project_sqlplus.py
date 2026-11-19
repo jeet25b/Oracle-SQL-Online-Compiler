@@ -138,7 +138,7 @@ class SQLPlusSession:
             raise
         threading.Thread(target=self._read, daemon=True).start()
         try:
-            self._exchange('set echo off\nset verify off\nset sqlprompt ""\nset sqlblanklines on\nset escape off\nset concat .\nset cmdsep off\nset sqlprefix #\nset autocommit on\n')
+            self._exchange('set echo off\nset verify off\nset sqlprompt ""\nset sqlblanklines on\nset escape off\nset concat .\nset cmdsep off\nset sqlprefix #\nset autocommit off\n')
         except Exception:
             self.close()
             raise
@@ -206,7 +206,7 @@ class SQLPlusSession:
         elif not re.fullmatch(r'"(?:[^"]|"")+"', username):
             raise SQLPlusError('Enter an Oracle username or an explicitly quoted Oracle identifier.')
         self.secret = password
-        return self._exchange(f'set define off\nconnect {username}/"{password}"@{dsn}\nset define on\n')
+        return self._exchange(f'set define off\nconnect {username}/"{password}"@{dsn}\nset define on\nset serveroutput on size unlimited format wrapped\n')
 
     def _expand(self, text):
         setting = metadata_text(self._exchange('SHOW DEFINE\n'))
@@ -299,6 +299,7 @@ class SQLPlusSession:
         return '\n'.join(line for _, line in lines)
 
     def execute(self, statement):
+        self.last_statement = None
         self.last_table = None
         self.last_used = time.monotonic()
         text = command_text(statement)
@@ -318,6 +319,7 @@ class SQLPlusSession:
         validate_project_command(command_text(expanded))
         if expanded != text and len(split_statements(expanded, sqlplus=True, client_command=CLIENT_COMMAND)) != 1:
             raise SQLPlusError('Substitution values cannot add extra statements.')
+        self.last_statement = expanded
         # Freeze the checked SQL so native substitution cannot change it later.
         source = wire_statement(expanded)
         if define_character:
@@ -357,6 +359,18 @@ class SQLPlusSession:
             for name in re.findall(r'[A-Za-z0-9_$#]+', undefined[1]):
                 self.substitution_inputs.pop(name.upper(), None)
         self.pending_inputs = []
+        if re.match(r"^(?:CREATE|ALTER)\s+", command_text(expanded), re.I):
+            if re.search(
+                r"^[ \t]*Warning:[^\r\n]+\bwith compilation errors\.[ \t]*\r?$",
+                output, re.I | re.M,
+            ):
+                try:
+                    diagnostics = self._exchange('SHOW ERRORS\n')
+                except SQLPlusError as exc:
+                    diagnostics = str(exc)
+                if diagnostics and diagnostics.strip().lower() not in {"no errors.", "no errors"}:
+                    output += "\n\n" + diagnostics
+                raise SQLPlusError(output)
         return output or ('Project script requested exit.' if exited else ''), exited
 
     def close(self):
@@ -392,7 +406,18 @@ def project_session(run):
             _sessions.pop(run.pk).close()
             session = None
         if session is None:
-            if run.next_index:
+            # Assessment schemas persist independently of the local SQL*Plus process.
+            # Reconnect only after setup completed, keeping the saved execution cursor.
+            from django.utils import timezone
+            recover_assessment = (
+                getattr(run, 'activity_kind', None) in {'test', 'daily_task'}
+                and run.next_index >= run.setup_statement_count
+                and bool(run.schema_name)
+                and not run.schema_removed_at
+                and run.schema_expires_at is not None
+                and run.schema_expires_at > timezone.now()
+            )
+            if run.next_index and not recover_assessment:
                 raise SQLPlusError('The SQL*Plus session is no longer on this server worker (restart, expiry, or worker change). Start a new project check; successful SQL will not be replayed automatically.')
             limit = active_file_limit()
             if len(_sessions) >= limit:
@@ -403,11 +428,22 @@ def project_session(run):
             try:
                 session.connect(*credentials)
                 session.schema_username = credentials[0]
+                if recover_assessment:
+                    session.next_index = run.next_index
             except Exception:
                 session.close()
                 raise
             _sessions[run.pk] = session
         return session
+
+
+def handoff_project_session(run_id, next_run_id):
+    """Keep transactions, bind values and SQL*Plus settings across shared files."""
+    with _registry_lock:
+        session = _sessions.pop(run_id, None)
+        if session is not None:
+            session.next_index = 0
+            _sessions[next_run_id] = session
 
 
 def close_project_session(run_id):

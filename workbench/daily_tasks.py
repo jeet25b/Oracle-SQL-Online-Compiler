@@ -12,7 +12,7 @@ import hashlib
 
 from django import forms
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
@@ -20,8 +20,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .models import (
-    AuditEvent, Assignment, ClassSection, CompilerLab, LabEnrollment, CompilerQueryHistory, Enrollment,
-    PortalUser, SQLTest, Submission, TeacherAssignment, TestAnswer, TestAttempt,
+    AuditEvent, Assignment, DailyTaskAnswerDraft, ClassSection, CompilerLab, LabEnrollment, CompilerQueryHistory, Enrollment,
+    PortalUser, ProjectExecution, SQLTest, Submission, TeacherAssignment, TestAnswer, TestAttempt,
 )
 
 
@@ -124,6 +124,12 @@ def submit_daily_task_answer(request):
     history_id = str(payload.get("historyId", ""))
     if not task_id.isdigit() or (history_id and not history_id.isdigit()):
         return JsonResponse({"error": "Choose a daily task and provide an answer."}, status=400)
+    task = available_daily_tasks_for_student(request.user).filter(pk=int(task_id)).first()
+    if not task:
+        return JsonResponse({"error": "This question is not currently enabled for you."}, status=404)
+    window_error = submission_window_error(task)
+    if window_error:
+        return JsonResponse({"error": window_error}, status=403)
     if history_id:
         history = CompilerQueryHistory.objects.filter(
             pk=int(history_id), student=request.user,
@@ -132,17 +138,28 @@ def submit_daily_task_answer(request):
         if not history:
             return JsonResponse({"error": "That statement is not available in successful SQL history."}, status=404)
         answer = history.sql.strip()
+    elif task.allow_unexecuted_statements:
+        answer = str(payload.get("answer", "")).strip()
+        try:
+            from .assessment_sandbox import checked_statements
+            statements = checked_statements(answer)
+            if len(statements) != 1:
+                return JsonResponse({"error": "Submit one SQL statement at a time."}, status=400)
+            answer = statements[0]
+        except ValueError as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
     else:
         answer = ""
     if not answer:
         return JsonResponse({"error": "Choose a successfully executed statement from SQL history."}, status=400)
     if len(answer) > 200000:
         return JsonResponse({"error": "The selected statement is too long to submit."}, status=400)
-    from .assessment_sandbox import typed_assessment_run
-    try:
-        request._assessment_run = typed_assessment_run(request.user,'daily_task',int(task_id),[answer])
-    except ValueError as exc:
-        return JsonResponse({'error':str(exc)},status=409)
+    if not (task.allow_unexecuted_statements and not history_id):
+        from .assessment_sandbox import typed_assessment_run
+        try:
+            request._assessment_run = typed_assessment_run(request.user,'daily_task',int(task_id),[answer])
+        except ValueError as exc:
+            return JsonResponse({'error':str(exc)},status=409)
 
     now = timezone.now()
     with transaction.atomic():
@@ -154,6 +171,10 @@ def submit_daily_task_answer(request):
         window_error = submission_window_error(task, now)
         if window_error:
             return JsonResponse({"error": window_error}, status=403)
+        from .daily_task_workflow import assessment_time_limit_error
+        time_limit_error = assessment_time_limit_error(task, "daily_task", request.user, now)
+        if time_limit_error:
+            return JsonResponse({"error": time_limit_error}, status=403)
         locked_submissions = Submission.objects.select_for_update().only(
             "pk", "is_correct", "first_attempt_at", "submitted_at",
         ).filter(assignment=task, student=request.user)
@@ -181,6 +202,9 @@ def submit_daily_task_answer(request):
         submission.dispute_response = ""
         submission.dispute_resolved_at = None
         submission.save(update_fields=("is_late", "answer", "first_attempt_at", "last_attempt_at", "submitted_at", "status", "reviewed_at", "feedback", "score", "dispute_message", "disputed_at", "dispute_response", "dispute_resolved_at"))
+        DailyTaskAnswerDraft.objects.filter(assignment=task, student=request.user).delete()
+        from .classwork import _notify
+        _notify(task.created_by, request.user, "classwork_submitted", f"Daily task submitted: {task.title}", request.user.get_full_name() or request.user.username, "/portal/daily-tasks/?view=review")
     grade = _apply_daily_auto_grade(request, task, submission)
     if grade:
         score_val = float(grade["score"])
@@ -202,6 +226,225 @@ def submit_daily_task_answer(request):
         "score": score_val,
         "totalMarks": total_val,
         "feedback": grade["feedback"] if grade else "",
+    })
+
+
+@login_required(login_url="/portal/")
+@require_POST
+def save_daily_task_group(request, task_id):
+    """Save progress across a mapped daily task without submitting it."""
+    import json
+    from .portal_views import _active_portal_role
+    from .daily_task_workflow import assessment_time_limit_error, daily_task_mappings, daily_task_started_at, start_daily_task_timer
+
+    if _active_portal_role(request) != PortalUser.Role.STUDENT:
+        return JsonResponse({"error": "Student access required."}, status=403)
+    try:
+        payload = json.loads(request.body or b"{}")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"error": "Invalid request."}, status=400)
+    anchor = available_daily_tasks_for_student(request.user).filter(pk=task_id).first()
+    if not anchor:
+        return JsonResponse({"error": "This daily task is not currently available."}, status=404)
+    tasks = list(available_daily_tasks_for_student(request.user).filter(
+        pk__in=daily_task_mappings(anchor).values("pk"),
+    ).order_by("pk"))
+    raw_answers = payload.get("answers", {})
+    if not isinstance(raw_answers, dict) or len(raw_answers) > 200:
+        return JsonResponse({"error": "Invalid task progress."}, status=400)
+    allowed_ids = {str(task.pk) for task in tasks}
+    if any(str(key) not in allowed_ids for key in raw_answers):
+        return JsonResponse({"error": "An answer does not belong to this task."}, status=400)
+    locked_task_ids = set(Submission.objects.filter(
+        assignment__in=tasks, student=request.user,
+    ).filter(Q(is_correct=True) | Q(status=Submission.Status.DISPUTED)).values_list("assignment_id", flat=True))
+    if len(locked_task_ids) >= len(tasks):
+        return JsonResponse({"error": "This task is locked and can no longer be edited."}, status=409)
+
+    now = timezone.now()
+    for task in tasks:
+        error = submission_window_error(task, now)
+        if error:
+            return JsonResponse({"error": error}, status=403)
+    if anchor.duration_minutes and not daily_task_started_at(anchor, request.user):
+        start_daily_task_timer(anchor, request.user, now)
+    time_error = assessment_time_limit_error(anchor, "daily_task", request.user, now)
+    if time_error:
+        return JsonResponse({"error": time_error}, status=403)
+
+    progress = {}
+    for task in tasks:
+        answer = str(raw_answers.get(str(task.pk), "") or "")
+        if len(answer) > 200000:
+            return JsonResponse({"error": f"{task.title}: answers must be 200,000 characters or fewer."}, status=400)
+        progress[task.pk] = answer
+    saved_task_ids = []
+    with transaction.atomic():
+        for task in tasks:
+            if task.pk in locked_task_ids:
+                continue
+            DailyTaskAnswerDraft.objects.update_or_create(
+                assignment=task,
+                student=request.user,
+                defaults={"answer": progress[task.pk], "is_executed": False, "updated_at": now},
+            )
+            saved_task_ids.append(task.pk)
+    return JsonResponse({"ok": True, "savedTaskIds": saved_task_ids, "message": "Task progress saved. It has not been submitted."})
+
+
+@login_required(login_url="/portal/")
+@require_POST
+def submit_daily_task_group(request, task_id):
+    """Submit every question in one class/lab task mapping, including blanks."""
+    import json
+    from .portal_views import _active_portal_role
+    from .daily_task_workflow import daily_task_mappings, daily_task_started_at, start_daily_task_timer
+
+    if _active_portal_role(request) != PortalUser.Role.STUDENT:
+        return JsonResponse({"error": "Student access required."}, status=403)
+    try:
+        payload = json.loads(request.body or b"{}")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"error": "Invalid request."}, status=400)
+    anchor = available_daily_tasks_for_student(request.user).filter(pk=task_id).first()
+    if not anchor:
+        return JsonResponse({"error": "This daily task is not currently available."}, status=404)
+    tasks = list(available_daily_tasks_for_student(request.user).filter(
+        pk__in=daily_task_mappings(anchor).values("pk"),
+    ).select_related("class_section__course").order_by("pk"))
+    if not tasks:
+        return JsonResponse({"error": "No questions are available in this task."}, status=404)
+    raw_answers = payload.get("answers", {})
+    if not isinstance(raw_answers, dict) or len(raw_answers) > 200:
+        return JsonResponse({"error": "Invalid task answers."}, status=400)
+    allowed_ids = {str(task.pk) for task in tasks}
+    if any(str(key) not in allowed_ids for key in raw_answers):
+        return JsonResponse({"error": "An answer does not belong to this task."}, status=400)
+    now = timezone.now()
+    for task in tasks:
+        error = submission_window_error(task, now)
+        if error:
+            return JsonResponse({"error": error}, status=403)
+    if anchor.duration_minutes and not daily_task_started_at(anchor, request.user):
+        start_daily_task_timer(anchor, request.user, now)
+    timer_started_at = daily_task_started_at(anchor, request.user)
+    timer_expired = bool(anchor.duration_minutes and timer_started_at and
+                         (now - timer_started_at).total_seconds() >= anchor.duration_minutes * 60)
+
+    posted_answers = {}
+    if not timer_expired:
+        from .assessment_sandbox import checked_statements
+        for task in tasks:
+            raw = str(raw_answers.get(str(task.pk), "") or "").strip()
+            if raw and task.allow_unexecuted_statements:
+                try:
+                    statements = checked_statements(raw)
+                except ValueError as exc:
+                    return JsonResponse({"error": f"{task.title}: {exc}"}, status=400)
+                if len(statements) != 1:
+                    return JsonResponse({"error": f"{task.title}: submit one SQL statement at a time."}, status=400)
+                posted_answers[task.pk] = statements[0]
+
+    # Recover the per-question association from a Run task SQL batch.
+    batch_answers = {}
+    group_ids = [task.pk for task in tasks]
+    batch_runs = ProjectExecution.objects.filter(
+        owner=request.user, activity_kind="daily_task", activity_id__in=group_ids,
+    ).order_by("-pk")[:100]
+    for batch_run in reversed(list(batch_runs)):
+        statement_question_ids = (batch_run.workspace_state or {}).get("statementQuestionIds", {})
+        allowed_task_ids = {task.pk for task in tasks}
+        for result in batch_run.results:
+            question_id = statement_question_ids.get(str(result.get("index")))
+            try:
+                question_id = int(question_id)
+            except (TypeError, ValueError):
+                continue
+            if question_id not in allowed_task_ids or result.get("status") != "success" or result.get("inputMethod") != "typed":
+                continue
+            statement = str(result.get("statement") or "").strip()
+            if statement:
+                batch_answers[question_id] = statement
+
+    submissions_to_grade = []
+    submitted_any = False
+    results = []
+    with transaction.atomic():
+        for task in tasks:
+            submission_query = Submission.objects.filter(assignment=task, student=request.user)
+            if connection.features.has_select_for_update:
+                current = next(iter(submission_query.select_for_update()), None)
+            else:
+                current = submission_query.first()
+            if current and (current.is_correct or current.status == Submission.Status.DISPUTED):
+                results.append({"taskId": task.pk, "state": current.review_state, "isCorrect": current.is_correct,
+                                "score": float(current.score) if current.score is not None else None,
+                                "feedback": current.feedback, "answered": bool(current.answer)})
+                continue
+            draft = DailyTaskAnswerDraft.objects.filter(assignment=task, student=request.user).first()
+            if timer_expired:
+                # Once the timer expires, accept only progress already persisted before timeout.
+                answer = (draft.answer if draft else (current.answer if current else "")) or ""
+                if not task.allow_unexecuted_statements and draft and not draft.is_executed:
+                    answer = current.answer if current else ""
+            elif task.allow_unexecuted_statements:
+                answer = (draft.answer if draft else (current.answer if current else "")) or ""
+                answer = posted_answers.get(task.pk, batch_answers.get(task.pk, answer))
+            else:
+                answer = batch_answers.get(task.pk, (draft.answer if draft and draft.is_executed else (current.answer if current else ""))) or ""
+            answer = answer.strip()[:200000]
+            current = current or Submission(assignment=task, student=request.user)
+            current.answer = answer
+            current.first_attempt_at = current.first_attempt_at or current.submitted_at or now
+            current.last_attempt_at = now
+            current.submitted_at = now
+            current.is_late = late_submission(task, now)
+            current.is_correct = False
+            current.reviewed_at = None
+            current.score = None
+            current.feedback = "No answer submitted." if not answer else ""
+            current.status = Submission.Status.SUBMITTED
+            current.dispute_message = ""
+            current.disputed_at = None
+            current.dispute_response = ""
+            current.dispute_resolved_at = None
+            current.save()
+            submitted_any = True
+            from .classwork import _notify
+            _notify(task.created_by, request.user, "classwork_submitted", f"Daily task submitted: {task.title}", request.user.get_full_name() or request.user.username, "/portal/daily-tasks/?view=review")
+            if task.allow_unexecuted_statements or not draft or draft.is_executed:
+                DailyTaskAnswerDraft.objects.filter(assignment=task, student=request.user).delete()
+            if answer:
+                submissions_to_grade.append((task, current))
+            elif task.grading_mode != Assignment.GradingMode.MANUAL:
+                current.is_correct = False
+                current.score = Decimal("0")
+                current.status = Submission.Status.AUTO_GRADED
+                current.reviewed_at = now
+                current.save(update_fields=("is_correct", "score", "status", "reviewed_at"))
+            results.append({
+                "taskId": task.pk,
+                "state": current.review_state,
+                "isCorrect": current.is_correct if current.status != Submission.Status.SUBMITTED else None,
+                "score": float(current.score) if current.score is not None else None,
+                "feedback": current.feedback,
+                "answered": bool(answer),
+            })
+
+    for task, submission in submissions_to_grade:
+        if task.grading_mode != Assignment.GradingMode.MANUAL:
+            grade = _apply_daily_auto_grade(request, task, submission)
+            if grade:
+                state = "completed" if grade["is_correct"] else "revision"
+                results = [dict(row, state=state, isCorrect=grade["is_correct"], score=float(grade["score"]), feedback=grade.get("feedback", "")) if row["taskId"] == task.pk else row for row in results]
+    if submitted_any:
+        from .classwork import _notify
+        _notify(anchor.created_by, request.user, "classwork_submitted", f"Daily task submitted: {anchor.assessment.title if anchor.assessment_id else anchor.title}", request.user.get_full_name() or request.user.username, "/portal/daily-tasks/?view=review")
+    unanswered = sum(1 for row in results if not row.get("answered", True))
+    return JsonResponse({
+        "ok": True,
+        "message": f"Task submitted. {unanswered} question(s) were left unanswered." if unanswered else "Task submitted successfully.",
+        "questions": results,
     })
 
 
@@ -234,6 +477,10 @@ def submit_latest_sqlcl_daily_task_answer(request):
         window_error = submission_window_error(task, now)
         if window_error:
             return JsonResponse({"error": window_error}, status=403)
+        from .daily_task_workflow import assessment_time_limit_error
+        time_limit_error = assessment_time_limit_error(task, "daily_task", request.user, now)
+        if time_limit_error:
+            return JsonResponse({"error": time_limit_error}, status=403)
         locked_submissions = Submission.objects.select_for_update().only(
             "pk", "is_correct", "first_attempt_at", "submitted_at",
         ).filter(assignment=task, student=request.user)
@@ -318,7 +565,7 @@ def _available_tests_for_student(student, now=None):
     ).prefetch_related("questions").order_by("pk")
     return [test for test in tests if
             (not test.starts_at or now >= test.starts_at)
-            and (not test.ends_at or now <= test.ends_at)
+            and (not (test.late_until or test.ends_at) or now <= (test.late_until or test.ends_at))
             and _test_schedule_is_open(test, now)]
 
 
@@ -380,6 +627,10 @@ def _submit_test_history_answer(request, test_id, question_id, history=None, ans
     test = next((item for item in _available_tests_for_student(request.user, now) if item.pk == test_id), None)
     if not test:
         return JsonResponse({"error": "This test is not currently available."}, status=404)
+    from .daily_task_workflow import assessment_time_limit_error
+    time_limit_error = assessment_time_limit_error(test, "test", request.user, now)
+    if time_limit_error:
+        return JsonResponse({"error": time_limit_error}, status=403)
     question = test.questions.filter(pk=question_id).first()
     if not question:
         return JsonResponse({"error": "This question does not belong to the selected test."}, status=404)
@@ -493,7 +744,7 @@ def submit_latest_sqlcl_test_answer(request):
 
 
 class DailyTaskForm(ScheduleForm):
-    field_order = ["class_sections", "lab", "title", "general_instructions", "instructions", "question_file", "tags", "hint", "sample_schema", "schema_file", "grading_mode", "expected_sql", "verification_sql", "start_at", "due_at", "late_policy", "published"]
+    field_order = ["class_sections", "lab", "title", "general_instructions", "instructions", "question_file", "tags", "hint", "sample_schema", "schema_file", "grading_mode", "expected_sql", "verification_sql", "duration_minutes", "start_at", "due_at", "late_policy", "published"]
     tags = forms.CharField(required=False, max_length=300)
     hint = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}))
     sample_schema = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), label="Sample-table setup SQL (optional)", help_text="Runs once in each daily-task sandbox. Prefix notes with --.")
@@ -511,7 +762,7 @@ class DailyTaskForm(ScheduleForm):
     instructions = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 5}), label="Questions")
     general_instructions = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), label="Instructions", max_length=200000)
     question_file = forms.FileField(required=False, label="Upload questions", widget=forms.ClearableFileInput(attrs={"accept": ".txt,.csv,.docx"}))
-    grading_mode = forms.ChoiceField(required=False, choices=Assignment.GradingMode.choices, initial="manual", label="Default grading method")
+    grading_mode = forms.ChoiceField(required=False, choices=Assignment.GradingMode.choices, initial=Assignment.GradingMode.RESULT_MATCH, label="Default grading method")
     expected_sql = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), label="Default reference SQL (optional)", help_text="Set or adjust each question's grading and reference answer in the preview before saving.")
     verification_sql = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), label="Verification SQL (optional)", help_text="Run calls and checks after the answer. Required for stored programs and triggers; use the same test inputs for both solutions.")
     published = forms.BooleanField(required=False, label="Enable questions for students")
@@ -519,7 +770,7 @@ class DailyTaskForm(ScheduleForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Drafts are private content. Audience and schedule are set at mapping time.
-        for name in ("class_sections", "lab", "start_at", "due_at", "late_policy", "published"):
+        for name in ("class_sections", "lab", "start_at", "due_at", "late_until", "late_policy", "published"):
             self.fields.pop(name, None)
 
     def clean(self):
@@ -568,8 +819,8 @@ def _evaluate_daily_answer(request, task, answer):
     from types import SimpleNamespace
     from .portal_views import _grade_sql_test_answers
 
-    test = SimpleNamespace(grading_mode=task.grading_mode)
-    question = SimpleNamespace(pk=task.pk, expected_sql=task.expected_sql, marks=task.max_score)
+    test = SimpleNamespace(grading_mode=task.grading_mode, sample_schema=task.sample_schema)
+    question = SimpleNamespace(pk=task.pk, expected_sql=task.expected_sql, verification_sql=task.verification_sql, marks=task.max_score)
     return _grade_sql_test_answers(request, test, [question], {task.pk: answer}).get(task.pk)
 
 
@@ -577,6 +828,12 @@ def _apply_daily_auto_grade(request, task, submission):
     if task.grading_mode == Assignment.GradingMode.MANUAL:
         return None
     attempt_time = submission.last_attempt_at
+    if task.grading_mode == Assignment.GradingMode.RESULT_MATCH:
+        from .test_reevaluation import queue_daily_submission
+        Submission.objects.filter(pk=submission.pk, last_attempt_at=attempt_time).update(
+            status=Submission.Status.SUBMITTED, feedback="Queued for automatic grading. Your answer is saved.")
+        queue_daily_submission(task, submission, request.user)
+        return None
     try:
         grade = _evaluate_daily_answer(request, task, submission.answer)
         if grade is None:
@@ -816,7 +1073,8 @@ def daily_tasks(request):
                         task.grading_mode = mode
                         task.expected_sql = expected_sql if mode != Assignment.GradingMode.MANUAL else ""
                         task.max_score = max_score
-                        task.save(update_fields=("grading_mode", "expected_sql", "max_score"))
+                        task.allow_unexecuted_statements = request.POST.get("allow_unexecuted_statements") == "on"
+                        task.save(update_fields=("grading_mode", "expected_sql", "max_score", "allow_unexecuted_statements"))
                 elif request.POST.get("action") == "resolve_dispute":
                     submission_id = request.POST.get("submission_id", "")
                     submission = Submission.objects.select_for_update().filter(
@@ -833,6 +1091,8 @@ def daily_tasks(request):
                     elif not response:
                         message = "Enter a response for the student."
                     else:
+                        from .grading_audit import record, daily_snapshot
+                        before = daily_snapshot(submission)
                         submission.is_correct = verdict == "accept"
                         submission.status = Submission.Status.REVIEWED
                         submission.score = task.max_score if submission.is_correct else 0
@@ -841,6 +1101,7 @@ def daily_tasks(request):
                         submission.dispute_resolved_at = timezone.now()
                         submission.reviewed_at = timezone.now()
                         submission.save(update_fields=("is_correct", "status", "score", "feedback", "dispute_response", "dispute_resolved_at", "reviewed_at"))
+                        record(request.user, f"submission:{submission.pk}", "objection_reviewed", before, daily_snapshot(submission))
                         AuditEvent.objects.create(actor=request.user, action="daily_task_dispute_resolved", target=f"submission:{submission.pk}", details={"task_id": task.pk, "verdict": verdict})
                 else:
                     submission_id = request.POST.get("submission_id", "")
@@ -856,13 +1117,29 @@ def daily_tasks(request):
                         version = submission.last_attempt_at or submission.submitted_at
                         if request.POST.get("answer_version") != version.isoformat():
                             message = "The student submitted a newer answer. Review it before marking."
-                        elif request.POST.get("verdict") in {"correct", "retry"}:
+                        elif request.POST.get("verdict") in {"correct", "retry", "marks"}:
+                            manual_score = None
+                            if request.POST.get("verdict") == "marks":
+                                try:
+                                    manual_score = Decimal(request.POST.get("manual_score", ""))
+                                    if not manual_score.is_finite() or manual_score < 0 or manual_score > task.max_score or manual_score.as_tuple().exponent < -2:
+                                        raise ValueError()
+                                except Exception:
+                                    from django.http import HttpResponseBadRequest
+                                    return HttpResponseBadRequest(f"Enter marks from 0 to {task.max_score}, with at most two decimal places.")
+                            from .grading_audit import record, daily_snapshot
+                            before = daily_snapshot(submission)
                             submission.is_correct = request.POST["verdict"] == "correct"
                             submission.status = Submission.Status.REVIEWED
-                            submission.score = task.max_score if submission.is_correct else 0
+                            submission.score = manual_score if manual_score is not None else task.max_score if submission.is_correct else 0
+                            if manual_score is not None:
+                                submission.is_correct = manual_score == task.max_score
                             submission.reviewed_at = timezone.now()
                             submission.feedback = request.POST.get("feedback", "").strip()
                             submission.save(update_fields=("is_correct", "status", "score", "reviewed_at", "feedback"))
+                            record(request.user, f"submission:{submission.pk}", "manual_review", before, daily_snapshot(submission))
+                            from .classwork import _notify
+                            _notify(submission.student, request.user, "grade_returned", f"Feedback available: {task.title}", submission.feedback, "/portal/daily-tasks/")
                             if submission.is_correct:
                                 # Once a teacher confirms one answer, apply that decision to every
                                 # matching answer for the same question, including prior attempts.
@@ -982,18 +1259,40 @@ def daily_tasks(request):
         if selected_task.isdigit():
             tasks = tasks.filter(pk=int(selected_task))
         submissions = {item.assignment_id: item for item in Submission.objects.filter(student=request.user, assignment__in=tasks)}
+        answer_drafts = {item.assignment_id: item for item in DailyTaskAnswerDraft.objects.filter(student=request.user, assignment__in=tasks)}
         tasks = list(tasks)
         for task in tasks:
             task.student_submission = submissions.get(task.pk)
+            task.student_answer_draft = answer_drafts.get(task.pk)
+            task.has_saved_answer = bool(task.student_answer_draft and task.student_answer_draft.answer)
             task.student_state = task.student_submission.review_state if task.student_submission else "pending"
             task.window_error = submission_window_error(task)
+        groups = {}
+        for task in tasks:
+            key = (task.assessment_id or f"assignment:{task.pk}", task.class_section_id, task.lab_id)
+            groups.setdefault(key, []).append(task)
+        for group in groups.values():
+            ids = [item.pk for item in group]
+            for item in group:
+                item.daily_group_task_ids = ids
+            last = group[-1]
+            last.daily_group_last = True
+            last.daily_group_count = len(group)
+            last.daily_group_open = any(
+                not item.student_submission or
+                (not item.student_submission.is_correct and item.student_submission.status != Submission.Status.DISPUTED)
+                for item in group
+            )
     if teacher:
         for task in tasks:
-            task.schedule_form = ScheduleForm(prefix=f"schedule-{task.pk}", initial={field: getattr(task, field) for field in ("start_at", "due_at", "late_policy")})
+            task.schedule_form = ScheduleForm(prefix=f"schedule-{task.pk}", initial={field: getattr(task, field) for field in ("start_at", "due_at", "late_until", "late_policy", "duration_minutes")})
             for submission in task.submissions.all():
                 submission.answer_version = (submission.last_attempt_at or submission.submitted_at).isoformat()
+    from .test_reevaluation import start_grading_worker
+    start_grading_worker()
     daily_view = request.GET.get("view", "library" if teacher else "tasks")
-    if daily_view not in {"library", "tasks", "create", "review"}: daily_view = "library" if teacher else "tasks"
+    daily_view = {"mappings": "tasks", "responses": "review"}.get(daily_view, daily_view)
+    if daily_view not in {"library", "tasks", "create", "review", "report"}: daily_view = "library" if teacher else "tasks"
     if teacher and (preview is not None or (form and form.is_bound and request.POST.get("action", "") in {"", "preview_import", "commit_import"})):
         daily_view = "create"
 
@@ -1033,5 +1332,5 @@ def daily_tasks(request):
         "tasks": tasks, "form": form, "message": message, "preview": preview, "stage_token": stage_token, "focus_task_id": request.GET.get("task", ""), "daily_view": daily_view,
         "student_metrics": student_metrics, "teacher_metrics": teacher_metrics,
         **(library_context(request, "daily") if teacher and daily_view == "library" else {}),
-        **(review_context(request, classes) if teacher and daily_view == "review" else {}),
+        **(review_context(request, classes) if teacher and daily_view in {"review", "report"} else {}),
     }, request)

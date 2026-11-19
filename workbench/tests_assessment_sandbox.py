@@ -87,7 +87,86 @@ class AssessmentSandboxTests(TestCase):
         with self.assertRaises(ValueError):executed_test_run(self.student,self.test,['SELECT 1 FROM dual;'])
         run=self.start('test',self.test)
         run.status='ready';run.schema_expires_at=timezone.now()+timedelta(minutes=30)
-        run.results=[{'index':1,'status':'success','statement':'SELECT * FROM employee;'}]
+        run.results=[{'index':1,'status':'success','inputMethod':'typed','statement':'SELECT * FROM employee;'}]
         run.save(update_fields=['status','schema_expires_at','results'])
         self.assertEqual(executed_test_run(self.student,self.test,['SELECT * FROM employee;']).pk,run.pk)
         with self.assertRaises(ValueError):executed_test_run(self.student,self.test,['DROP TABLE employee;'])
+
+    def test_run_test_sql_queues_answers_in_question_order_without_repeating_setup(self):
+        second = SQLTestQuestion.objects.create(test=self.test, position=2,
+            prompt='Count employees', expected_sql='SELECT COUNT(*) FROM employee;')
+        blank = SQLTestQuestion.objects.create(test=self.test, position=3,
+            prompt='Unanswered', expected_sql='SELECT id FROM employee;')
+        run = self.start('test', self.test)
+        run.status = 'ready'
+        run.next_index = run.setup_statement_count
+        run.save(update_fields=['status', 'next_index'])
+        payload = {'action': 'run', 'runId': run.pk, 'inputMethod': 'typed',
+            'questionId': str(second.pk), 'questionAnswers': {
+                str(second.pk): 'SELECT COUNT(*) FROM employee;',
+                str(self.question.pk): 'SELECT * FROM employee;', str(blank.pk): ''}}
+        with patch('workbench.assessment_sandbox.same_origin', return_value=True), patch('workbench.project_queue.enqueue') as enqueue:
+            with self.captureOnCommitCallbacks(execute=True):
+                response = assessment_action(self.request(payload), 'test', self.test.pk)
+        self.assertEqual(response.status_code, 202, response.content)
+        enqueue.assert_called_once()
+        run.refresh_from_db()
+        self.assertEqual(run.statements, ['CREATE TABLE employee (id NUMBER);',
+            'SELECT * FROM employee;', 'SELECT COUNT(*) FROM employee;'])
+        self.assertEqual(run.next_index, 1)
+        self.assertEqual(run.workspace_state['statementQuestionIds'],
+            {'1': str(self.question.pk), '2': str(second.pk)})
+        self.assertEqual(run.workspace_state['drafts'][str(second.pk)], 'SELECT COUNT(*) FROM employee;')
+
+    def test_run_test_sql_rejects_foreign_questions_without_queueing(self):
+        run = self.start('test', self.test)
+        run.status = 'ready'
+        run.next_index = run.setup_statement_count
+        run.save(update_fields=['status', 'next_index'])
+        with patch('workbench.assessment_sandbox.same_origin', return_value=True), patch('workbench.project_queue.enqueue') as enqueue:
+            response = assessment_action(self.request({'action': 'run', 'runId': run.pk,
+                'inputMethod': 'typed', 'questionAnswers': {'999999': 'SELECT 1 FROM dual;'}}), 'test', self.test.pk)
+        self.assertEqual(response.status_code, 400, response.content)
+        enqueue.assert_not_called()
+        run.refresh_from_db()
+        self.assertEqual(len(run.statements), 1)
+
+    def test_repeat_successful_question_focuses_existing_result_without_queueing(self):
+        run = self.start('test', self.test)
+        sql = 'SELECT * FROM employee;'
+        run.status = 'ready'
+        run.statements += [sql]
+        run.next_index = 2
+        run.results = [{'index': 1, 'status': 'success', 'inputMethod': 'typed', 'statement': sql}]
+        run.workspace_state = {'statementQuestionIds': {'1': str(self.question.pk)}}
+        run.save()
+        with patch('workbench.assessment_sandbox.same_origin', return_value=True), patch('workbench.project_queue.enqueue') as enqueue:
+            response = assessment_action(self.request({'action': 'run', 'runId': run.pk,
+                'inputMethod': 'typed', 'questionId': str(self.question.pk), 'sql': sql}), 'test', self.test.pk)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(json.loads(response.content)['focusStatementIndex'], 1)
+        enqueue.assert_not_called()
+        run.refresh_from_db()
+        self.assertEqual(len(run.statements), 2)
+        self.assertEqual(len(run.results), 1)
+
+    def test_batch_skips_successful_question_and_queues_changed_sql(self):
+        run = self.start('test', self.test)
+        second = SQLTestQuestion.objects.create(test=self.test, position=2,
+            prompt='Count employees', expected_sql='SELECT COUNT(*) FROM employee;')
+        sql = 'SELECT * FROM employee;'
+        run.status = 'ready'
+        run.statements += [sql]
+        run.next_index = 2
+        run.results = [{'index': 1, 'status': 'success', 'inputMethod': 'typed', 'statement': sql}]
+        run.workspace_state = {'statementQuestionIds': {'1': str(self.question.pk)}}
+        run.save()
+        with patch('workbench.assessment_sandbox.same_origin', return_value=True), patch('workbench.project_queue.enqueue') as enqueue:
+            with self.captureOnCommitCallbacks(execute=True):
+                response = assessment_action(self.request({'action': 'run', 'runId': run.pk,
+                    'inputMethod': 'typed', 'questionAnswers': {str(self.question.pk): sql,
+                    str(second.pk): 'SELECT COUNT(*) FROM employee;'}}), 'test', self.test.pk)
+        self.assertEqual(response.status_code, 202, response.content)
+        enqueue.assert_called_once()
+        run.refresh_from_db()
+        self.assertEqual(run.statements, ['CREATE TABLE employee (id NUMBER);', sql, 'SELECT COUNT(*) FROM employee;'])

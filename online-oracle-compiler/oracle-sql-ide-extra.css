@@ -88,3 +88,5 @@ html[data-theme="light"] .settings-card select{color-scheme:light}
 .student-shared-code-item pre{max-height:300px;overflow:auto;margin:8px 0 0;padding:11px;border-radius:7px;background:#07101c;color:var(--ide-text);font:12px/1.6 "Cascadia Code",Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 html[data-theme="light"] .student-shared-code-item pre{background:#f0f4f9;color:#26374f}
 @media(max-width:620px){.student-shared-code-card{grid-template-columns:1fr}.student-shared-code-item header{align-items:flex-start;flex-direction:column}}
+
+.terminal-paste-notice{margin:8px 12px;padding:10px 12px;border:1px solid var(--ide-border);border-radius:8px;background:var(--ide-panel-2);color:var(--ide-text);font:12px/1.6 system-ui;overflow-wrap:anywhere}.terminal-paste-notice[hidden]{display:none}

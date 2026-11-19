@@ -1,4 +1,4 @@
-param(
+﻿param(
   [ValidateSet('EnsureService', 'Status', 'Health', 'RestartOnly', 'StartOnly', 'Stop', 'Open', 'Logs')]
   [string]$Action = 'StartOnly'
 )
@@ -42,23 +42,22 @@ $djangoAllowedHosts = Get-WorkbenchSetting 'DJANGO_ALLOWED_HOSTS' '127.0.0.1,loc
 $scheme = if ($tlsKeyFile -and $tlsCertFile) { 'https' } else { 'http' }
 $publicHost = if ($listenAddress -in @('0.0.0.0', '::', '')) { $env:COMPUTERNAME } else { $listenAddress }
 if ([string]::IsNullOrWhiteSpace($publicHost)) { $publicHost = 'localhost' }
-$healthUrl = "${scheme}://${publicHost}:${portNumber}/api/status"
+$healthUrl = "${scheme}://${publicHost}:${portNumber}/health/"
 $webUrl = "${scheme}://${publicHost}:${portNumber}/online-compiler"
 $probeAddress = if ($listenAddress -in @('0.0.0.0', '::', '')) { '127.0.0.1' } else { $listenAddress }
-$probeUrl = "${scheme}://${probeAddress}:${portNumber}/api/status"
+$probeUrl = "${scheme}://${probeAddress}:${portNumber}/health/"
 
 function Test-WorkbenchResponding {
   try {
     # Probe locally without DNS/proxy discovery or a CIM network inventory.
-    # /api/status enforces same-origin checks, so identify this local probe as
-    # coming from the configured application origin rather than as a bare curl.
+    # Process liveness is separate from authenticated Oracle-session status.
     $response = & curl.exe --noproxy '*' --insecure --silent --connect-timeout 1 --max-time 2 --header "Host: ${publicHost}:${portNumber}" --header "Origin: ${scheme}://${publicHost}:${portNumber}" --output - --write-out "`n%{http_code}" $probeUrl 2>$null
     if ($LASTEXITCODE -ne 0) { return $false }
     $lines = ($response -join "`n") -split "`r?`n"
     if ($lines[-1] -ne '200') { return $false }
     $payload = ($lines | Select-Object -SkipLast 1) -join "`n"
     $status = $payload | ConvertFrom-Json -ErrorAction Stop
-    return ($null -ne $status.PSObject.Properties['connected'])
+    return ($status.status -eq 'ok')
   } catch {
     return $false
   }

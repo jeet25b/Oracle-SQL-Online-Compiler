@@ -44,6 +44,10 @@ ADDITIONAL_ROLE_CHOICES = tuple(
 
 
 class PortalUserCreationForm(UserCreationForm):
+    enrollment_number = forms.CharField(
+        required=False, max_length=32, label='Roll number / Enrollment number',
+        help_text='For student accounts.',
+    )
     username = forms.CharField(required=False, widget=forms.HiddenInput())
     role = forms.ChoiceField(choices=(
         (PortalUser.Role.STUDENT, "Student"),
@@ -153,7 +157,7 @@ class PortalUserAdmin(UserAdmin):
         ("Portal access", {"fields": ("role", "additional_roles", "registration_status", "mobile_number", "email_verified", "mobile_verified", "teacher_number", "student_number", "profile_data", "can_approve_students", "can_view_all_compiler_activity", "can_manage_classes", "can_manage_timetable", "approval_record", "approved_at")}),
         ("Oracle connection credentials", {"fields": ("oracle_username", "oracle_password", "oracle_connect_string", "clear_oracle_credentials"), "description": "The password is stored encrypted and is never displayed here. Leave its field blank to preserve the saved password."}),
     )
-    add_fieldsets = ((None, {"classes": ("wide",), "fields": ("email", "first_name", "middle_name", "last_name", "role", "additional_roles", "mobile_number", "can_approve_students", "can_view_all_compiler_activity", "can_manage_classes", "can_manage_timetable", "password1", "password2")}),)
+    add_fieldsets = ((None, {"classes": ("wide",), "fields": ("email", "first_name", "middle_name", "last_name", "role", "additional_roles", "mobile_number", "enrollment_number", "can_approve_students", "can_view_all_compiler_activity", "can_manage_classes", "can_manage_timetable", "password1", "password2")}),)
     actions = ("approve_student_registrations", "reject_student_registrations", "delete_selected_users")
 
     class Media:
@@ -241,6 +245,9 @@ class PortalUserAdmin(UserAdmin):
             obj.teacher_number = account_number
         if PortalUser.Role.STUDENT in assigned_roles and not obj.student_number:
             obj.student_number = account_number
+        enrollment_number = form.cleaned_data.get('enrollment_number')
+        if not change and enrollment_number and PortalUser.Role.STUDENT in assigned_roles:
+            obj.profile_data = {**(obj.profile_data or {}), 'institution_enrollment_number': enrollment_number}
         if form.cleaned_data.get("clear_oracle_credentials"):
             obj.clear_oracle_credentials()
         elif form.cleaned_data.get("oracle_password"):

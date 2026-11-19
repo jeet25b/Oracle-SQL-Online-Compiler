@@ -48,7 +48,7 @@ recipient = os.environ.get('SERVER_CRASH_REPORT_EMAIL', '').strip()
 if recipient and monitor_path.is_file():
     monitor_command = [
         sys.executable, str(monitor_path), '--pid', str(os.getpid()), '--recipient', recipient,
-        '--health-url', f'{scheme}://{probe_host}:{port}/api/status',
+        '--health-url', f'{scheme}://{probe_host}:{port}/health/',
         '--host-header', f'{host_header}:{port}', '--stop-marker', str(stop_marker),
         '--monitor-log', str(monitor_log), '--crash-summary', str(crash_summary),
     ]

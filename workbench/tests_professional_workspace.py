@@ -39,6 +39,28 @@ class ProfessionalWorkspaceTests(TestCase):
         self.assertNotContains(response, "Future hidden task")
         self.assertNotContains(response, "Practice streak")
 
+    def test_dashboard_tests_are_scoped_to_active_class_membership(self):
+        from .models import SQLTest
+
+        own = SQLTest.objects.create(course=self.section.course, class_section=self.section,
+            created_by=self.teacher, title="Own class test", published=True)
+        for index in range(5):
+            section = ClassSection.objects.create(course=self.section.course, name=f"Other {index}")
+            SQLTest.objects.create(course=self.section.course, class_section=section,
+                created_by=self.teacher, title=f"Other class test {index}", published=True)
+            if index == 0:
+                Enrollment.objects.create(student=self.student, class_section=section, active=False)
+        common = SQLTest.objects.create(course=self.section.course, created_by=self.teacher,
+            title="Course wide test", published=True)
+        SQLTest.objects.create(course=self.section.course, class_section=self.section,
+            created_by=self.teacher, title="Draft test", published=False)
+        self.login_student()
+        response = self.client.get("/portal/student/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["test_count"], 2)
+        rows = [row for row in response.context["classwork_overview"] if row["kind"] == "Test"]
+        self.assertEqual({row["title"] for row in rows}, {own.title, common.title})
+
     def test_task_states_and_feed_agree_about_automatic_incorrect_answers(self):
         fresh, waiting, revision, correct = [self.task(title=name) for name in ("Fresh", "Waiting", "Revise", "Correct")]
         Submission.objects.create(assignment=waiting, student=self.student)

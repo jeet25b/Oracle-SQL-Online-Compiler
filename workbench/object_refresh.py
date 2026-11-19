@@ -12,7 +12,15 @@ def metadata_refresh(results):
         if not words:
             continue
         verb = words[0]
-        if verb in {"RENAME", "GRANT", "REVOKE", "BEGIN", "DECLARE", "CALL", "EXEC", "EXECUTE"}:
+        if verb in {"BEGIN", "DECLARE"}:
+            # Cursor loops, output and static DML do not change object metadata.
+            # Dynamic SQL may execute DDL, so retain conservative invalidation.
+            code = [t["text"].upper() for t in parts if t["kind"] not in {"literal", "identifier"}]
+            dynamic = any(code[i:i+2] == ["EXECUTE", "IMMEDIATE"] for i in range(len(code)))
+            if dynamic or any(code[i:i+3] == ["DBMS_SQL", ".", "PARSE"] for i in range(len(code))):
+                return {"full": True, "names": []}
+            continue
+        if verb in {"RENAME", "GRANT", "REVOKE", "CALL", "EXEC", "EXECUTE"}:
             return {"full": True, "names": []}
         if verb not in {"CREATE", "ALTER", "DROP", "TRUNCATE"}:
             continue

@@ -71,3 +71,13 @@ html[data-theme=light] .compiler-live-check{color:#8a5c00}
 .paste-activity-dialog summary {cursor:pointer;overflow-wrap:anywhere}
 .paste-activity-dialog summary:focus-visible {outline:2px solid var(--ide-accent,var(--accent,#9b83ff));outline-offset:2px}
 .paste-activity-dialog pre {padding:12px;border-radius:8px;background:var(--ide-panel-2,var(--surface,#0d1727));font:12px/1.6 Consolas,monospace}
+
+
+/* Status colors stay readable on the selected light/dark surface. */
+:root { --compiler-warning-text: #854d0e; --compiler-warning-surface: #fef9c3; }
+:root[data-theme="dark"] { --compiler-warning-text: #facc15; --compiler-warning-surface: transparent; }
+html body .compiler-warning-line {
+  color: var(--compiler-warning-text) !important;
+  background-color: var(--compiler-warning-surface) !important;
+}
+.compiler-warning-detail { white-space: pre-wrap; }

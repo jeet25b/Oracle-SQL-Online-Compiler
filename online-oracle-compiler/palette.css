@@ -68,16 +68,16 @@ body:not(.dashboard-page) { background: radial-gradient(ellipse at 14% 20%, rgba
 .palette-options .palette-default-action { grid-column: 1 / -1; justify-content: center; margin-top: 5px; border-color: rgba(var(--accent-rgb), .28); color: var(--accent-strong); font-weight: 700; }
 .palette-options .palette-default-action:disabled { opacity: .65; cursor: wait; }
 .palette-options .palette-status { grid-column: 1 / -1; margin: 2px 3px 0; color: #64748b; font-size: 10px; line-height: 1.4; }
-.palette-options [data-accent="violet"] { --swatch:#6d28d9; }
-.palette-options [data-accent="blue"] { --swatch:#1d4ed8; }
-.palette-options [data-accent="teal"] { --swatch:#0f766e; }
-.palette-options [data-accent="indigo"] { --swatch:#4338ca; }
-.palette-options [data-accent="cyan"] { --swatch:#0e7490; }
-.palette-options [data-accent="emerald"] { --swatch:#047857; }
-.palette-options [data-accent="amber"] { --swatch:#a16207; }
-.palette-options [data-accent="rose"] { --swatch:#be123c; }
-.palette-options [data-accent="orange"] { --swatch:#c2410c; }
-.palette-options [data-accent="slate"] { --swatch:#475569; }
+:is(.palette-options,.compiler-header-palettes) [data-accent="violet"] { --swatch:#6d28d9; }
+:is(.palette-options,.compiler-header-palettes) [data-accent="blue"] { --swatch:#1d4ed8; }
+:is(.palette-options,.compiler-header-palettes) [data-accent="teal"] { --swatch:#0f766e; }
+:is(.palette-options,.compiler-header-palettes) [data-accent="indigo"] { --swatch:#4338ca; }
+:is(.palette-options,.compiler-header-palettes) [data-accent="cyan"] { --swatch:#0e7490; }
+:is(.palette-options,.compiler-header-palettes) [data-accent="emerald"] { --swatch:#047857; }
+:is(.palette-options,.compiler-header-palettes) [data-accent="amber"] { --swatch:#a16207; }
+:is(.palette-options,.compiler-header-palettes) [data-accent="rose"] { --swatch:#be123c; }
+:is(.palette-options,.compiler-header-palettes) [data-accent="orange"] { --swatch:#c2410c; }
+:is(.palette-options,.compiler-header-palettes) [data-accent="slate"] { --swatch:#475569; }
 .dashboard-page .palette-picker > summary { min-height:32px; font-size:11px; }
 .dashboard-page .palette-options { top:calc(100% + 7px); }
 @media(max-width:640px) { .palette-picker > summary { padding:6px 8px; } .dashboard-page .palette-picker > summary { min-height:32px; } }
