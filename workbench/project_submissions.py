@@ -5,24 +5,29 @@ from uuid import uuid4
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.core.validators import FileExtensionValidator
+from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
 
 from .assessment_library import teaching_classes
 from .models import ClassSection, Enrollment, PortalUser, ProjectLabSubmission
-from .portal_views import _active_portal_role
+from .portal_views import _active_portal_role, _student_enrollment_number, _student_login_destination
 from .project_lab_files import _dashboard_context
 
 
 class SubmissionForm(forms.Form):
+    enrollment_number = forms.CharField(label='Roll number / Enrollment number', max_length=32)
     class_section = forms.ModelChoiceField(label='Class', queryset=ClassSection.objects.none())
-    document = forms.FileField(label='Supporting document', help_text='Maximum 25 MB.')
-    code = forms.FileField(label='SQL code (.txt)', validators=[FileExtensionValidator(('txt',))],
+    document = forms.FileField(label='1. Supporting document', help_text='Any file format, maximum 25 MB.')
+    code = forms.FileField(label='2. SQL code (.txt)', validators=[FileExtensionValidator(('txt',))],
+                           widget=forms.ClearableFileInput(attrs={'accept': '.txt'}),
                            help_text='UTF-8 plain text, maximum 256 KB.')
 
-    def __init__(self, *args, student, **kwargs):
+    def __init__(self, *args, student, enrollment, **kwargs):
         super().__init__(*args, **kwargs)
+        if enrollment:
+            self.fields.pop('enrollment_number')
         self.fields['class_section'].queryset = ClassSection.objects.filter(pk__in=Enrollment.objects.filter(
             student=student, active=True).values('class_section_id'))
 
@@ -70,7 +75,11 @@ def save_submission(student, enrollment, values):
             attachment = getattr(submission, field)
             attachment.save(f'{directory}/{filename}', values[field], save=False)
             saved.append(attachment)
-        submission.save()
+        with transaction.atomic():
+            if not (student.profile_data or {}).get('institution_enrollment_number'):
+                student.profile_data = {**(student.profile_data or {}), 'institution_enrollment_number': enrollment}
+                student.save(update_fields=['profile_data'])
+            submission.save()
     except Exception:
         for attachment in saved:
             attachment.delete(save=False)
@@ -86,16 +95,12 @@ def project_submissions(request):
     form = None
     enrollment = ''
     if role == PortalUser.Role.STUDENT:
-        enrollment = (request.user.profile_data or {}).get('institution_enrollment_number', '')
-        enrollment = enrollment.strip() if isinstance(enrollment, str) else ''
+        enrollment = _student_enrollment_number(request.user)
         data = (request.POST, request.FILES) if request.method == 'POST' else ()
-        form = SubmissionForm(*data, student=request.user)
+        form = SubmissionForm(*data, student=request.user, enrollment=enrollment)
         if request.method == 'POST' and form.is_valid():
-            if not enrollment or len(enrollment) > 32:
-                form.add_error(None, 'Ask your administrator to add your roll or enrollment number before uploading.')
-            else:
-                save_submission(request.user, enrollment, form.cleaned_data)
-                return redirect('project_submissions')
+            save_submission(request.user, enrollment or form.cleaned_data['enrollment_number'], form.cleaned_data)
+            return redirect('project_submissions')
     elif request.method == 'POST':
         return HttpResponseForbidden()
     submissions = submission_scope(request.user, role).select_related('student', 'class_section').order_by('-created_at', '-pk')
@@ -134,3 +139,30 @@ def project_student_sql_uploads(request, student_id):
         {'id': item.pk, 'name': Path(item.code.name).name, 'uploadedAt': item.created_at.isoformat()}
         for item in submissions.only('code', 'created_at')[:100]
     ]}, headers={'Cache-Control': 'private, no-store'})
+
+
+class StudentEnrollmentForm(forms.Form):
+    enrollment_number = forms.CharField(label='Roll number / Enrollment number', max_length=32,
+                                        widget=forms.TextInput(attrs={'autofocus': True}))
+
+
+@login_required(login_url='/portal/')
+@require_http_methods(['GET', 'POST'])
+def student_enrollment_prompt(request):
+    role = _active_portal_role(request) or request.user.role
+    if role != PortalUser.Role.STUDENT:
+        return HttpResponseForbidden()
+    if _student_enrollment_number(request.user):
+        return redirect(_student_login_destination(request.user))
+    form = StudentEnrollmentForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        with transaction.atomic():
+            student = PortalUser.objects.select_for_update().get(pk=request.user.pk)
+            if not _student_enrollment_number(student):
+                student.profile_data = {**(student.profile_data or {}),
+                                        'institution_enrollment_number': form.cleaned_data['enrollment_number']}
+                student.save(update_fields=['profile_data'])
+        return redirect(_student_login_destination(student))
+    context = _dashboard_context(request, role, enrollment_form=form)
+    context['is_project_lab_files_page'] = False
+    return render(request, 'student-enrollment-prompt.html', context)

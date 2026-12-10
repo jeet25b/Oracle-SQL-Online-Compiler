@@ -11,13 +11,14 @@
    // Keep the shared renderer aligned with that API so history rows receive
    // the same keyword/string/number/comment classes as the live editor.
    const kind=token.syntax || token.kind;
-   const color={keyword:'#0757c9',string:'#16863d',number:'#b35c00',comment:'#6f7785'}[kind];
+   const palette=root.OracleSyntaxPalette?.();
+   const color=kind==='error-message'?(palette?.['error-message']||'#c62828'):(palette||{keyword:'#0757c9',string:'#16863d',number:'#b35c00',comment:'#6f7785'})[kind];
    output+=kind?`<span ${rich?`style="color:${color}"`:`class="history-syntax-${kind}"`}>${escape(token.text)}</span>`:escape(token.text);
    position=token.end;
   }
   return output+escape(text.slice(position));
  }
- function clipboardHtml(text){return `<pre style="font:11pt Consolas,'Courier New',monospace;white-space:pre-wrap;color:#172033;background:#ffffff">${html(text.replace(/\r\n?/g,'\n'),true).replace(/\n/g,'<br>').replace(/\t/g,'&nbsp;&nbsp;&nbsp;&nbsp;').replace(/  /g,'&nbsp; ')}</pre>`;}
+ function clipboardHtml(text){const palette=root.OracleSyntaxPalette?.();return `<pre style="font:11pt Consolas,'Courier New',monospace;white-space:pre-wrap;color:${palette?.identifier||'#172033'};background:${palette?.background||'#ffffff'}">${html(text.replace(/\r\n?/g,'\n'),true).replace(/\n/g,'<br>').replace(/\t/g,'&nbsp;&nbsp;&nbsp;&nbsp;').replace(/  /g,'&nbsp; ')}</pre>`;}
  function render(element,text){const formatted=format(text);element.classList.add('history-syntax');element.innerHTML=html(formatted);return formatted;}
  async function copy(text){
   const formatted=format(text),rich=clipboardHtml(formatted);

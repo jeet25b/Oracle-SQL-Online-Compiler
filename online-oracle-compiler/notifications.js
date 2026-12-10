@@ -10,7 +10,7 @@
 
   const style = document.createElement('style');
   style.textContent = `
-    .notification-center{position:relative}.notification-toggle{position:relative;display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:12px;cursor:pointer}.notification-count{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--accent-strong);color:#fff;font-size:10px}.notification-count[hidden],.notification-menu[hidden]{display:none!important}.notification-menu{position:absolute;z-index:1000;top:calc(100% + 7px);right:0;width:min(360px,calc(100vw - 24px));max-height:420px;overflow:auto;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 14px 38px rgba(0,0,0,.28)}.notification-menu>strong{display:block;padding:2px 4px 10px}.notification-item{display:block;padding:10px 8px;border-top:1px solid var(--border);color:var(--text);text-decoration:none}.notification-item:hover,.notification-item:focus-visible{background:var(--surface-2);outline:none}.notification-item.is-unread{border-left:3px solid var(--accent-strong)}.notification-item small,.notification-item span{display:block;margin-top:3px;color:var(--muted);font-size:11px}.notification-empty{padding:14px 7px;color:var(--muted);font-size:12px}.notification-toggle:hover,.notification-toggle:focus-visible{border-color:var(--accent-strong);outline:none}
+    .notification-center{position:relative}.notification-toggle{position:relative;display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:12px;cursor:pointer}.notification-count{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--accent-strong);color:var(--on-accent);font-size:10px}.notification-count[hidden],.notification-menu[hidden]{display:none!important}.notification-menu{position:absolute;z-index:1000;top:calc(100% + 7px);right:0;width:min(360px,calc(100vw - 24px));max-height:420px;overflow:auto;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 14px 38px rgba(0,0,0,.28)}.notification-menu>strong{display:block;padding:2px 4px 10px}.notification-item{display:block;padding:10px 8px;border-top:1px solid var(--border);color:var(--text);text-decoration:none}.notification-item:hover,.notification-item:focus-visible{background:var(--surface-2);outline:none}.notification-item.is-unread{border-left:3px solid var(--accent-strong)}.notification-item small,.notification-item span{display:block;margin-top:3px;color:var(--muted);font-size:11px}.notification-empty{padding:14px 7px;color:var(--muted);font-size:12px}.notification-toggle:hover,.notification-toggle:focus-visible{border-color:var(--accent-strong);outline:none}
   `;
   document.head.append(style);
 
@@ -51,12 +51,16 @@
       list.append(link);
     }
   }
+  let refreshing = false;
   async function refresh() {
+    if (refreshing || document.hidden || navigator.onLine === false) return;
+    refreshing = true;
     try {
       const response = await fetch('/api/portal/notifications', { credentials: 'same-origin', cache: 'no-store' });
       if (!response.ok) return;
       render(await response.json());
     } catch (_) { /* Notifications are a progressive enhancement; the page stays usable offline. */ }
+    finally { refreshing = false; }
   }
   toggle.addEventListener('click', () => {
     const open = menu.hidden;
@@ -79,4 +83,6 @@
   });
   refresh();
   window.setInterval(refresh, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  window.addEventListener('online', refresh);
 })();

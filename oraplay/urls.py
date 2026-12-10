@@ -1,6 +1,11 @@
 from workbench.question_import import preview_upload
 from workbench.assessment_library import manage_mapping, delete_assessment
-from workbench import native_compiler
+from .optional_native import native_component
+native_compiler = native_component('native_compiler', ('compiler_page', 'compiler_status', 'compile_run'))
+native_debugger = native_component('native_debugger', ('capability', 'debug_action'))
+native_terminal = native_component('native_terminal', ('terminal_action',))
+native_sharing = native_component('native_sharing', ('sharing',))
+native_history = native_component('native_history', ('history',))
 from workbench.paste_activity import compiler_client_activity_event, paste_activity
 from workbench.contact_verification import contact_verification_api
 from workbench.password_reset import password_reset_api
@@ -22,18 +27,36 @@ from workbench.timetable import timetable
 from workbench import setup_guide
 from workbench.project_runner import project_start, project_resume, project_run_detail, project_runner_page, project_runner_configure, project_reports, project_runner_capacity
 from workbench.assessment_sandbox import assessment_page, assessment_action
+_native_assignments = native_component('native_assignments', ('assignments', 'verify'))
+native_assignments, native_verify = _native_assignments.assignments, _native_assignments.verify
+_native_file_checker = native_component('native_file_checker', ('file_checker', 'console_page'))
+native_file_checker, native_console_page = _native_file_checker.file_checker, _native_file_checker.console_page
 from workbench.project_lab_files import project_lab_files, project_lab_file_download
-from workbench.project_submissions import project_submissions, project_submission_download, project_student_sql_uploads
+from workbench.project_submissions import project_submissions, project_submission_download, project_student_sql_uploads, student_enrollment_prompt
 from workbench.classwork import classwork_hub, classwork_attachment, classwork_submission_file, gradebook, classwork_calendar, notification_feed, notification_mark_read
 
+from workbench.assessment_guard import guard_action,paste_policy
 urlpatterns = [
+    path('api/portal/assessment-paste-policy/<str:kind>/<int:item_id>',paste_policy,name='assessment_paste_policy'),
+    path('api/portal/assessment-guard/<str:kind>/<int:item_id>',guard_action,name='assessment_guard'),
+    path("portal/compiler/console/", native_console_page, name="native_console_page"),
+    path("portal/native-assignments/", native_assignments, name="native_programming_assignments"),
+    path("portal/native-assignments/<int:assignment_id>/", native_assignments, name="native_programming_assignment"),
+    path("api/compiler/native/<str:language>/verify", native_verify, name="native_verify"),
+    path("api/compiler/native/<str:language>/assignments/<int:assignment_id>/submit", native_verify, name="native_assignment_submit"),
+    path("portal/compiler/<str:language>/file-check/", native_file_checker, name="native_file_checker"),
     path("health/",health,name="process_health"),
     path("portal/assessment-library/<int:assessment_id>/delete/", delete_assessment, name="assessment_delete"),
     path("api/portal/questions/parse", preview_upload, name="question_import_preview"),
     path("portal/assessment-library/<int:assessment_id>/map/", manage_mapping, name="assessment_mapping"),
     path("portal/compiler/<str:language>/", native_compiler.compiler_page, name="native_compiler"),
     path("api/compiler/native/status", native_compiler.compiler_status, name="native_compiler_status"),
+    path("api/compiler/native/<str:language>/history", native_history.history, name="native_history"),
+    path("api/compiler/native/<str:language>/sharing", native_sharing.sharing, name="native_sharing"),
+    path("api/compiler/native/terminal", native_terminal.terminal_action, name="native_terminal_action"),
     path("api/compiler/native/run", native_compiler.compile_run, name="native_compiler_run"),
+    path("api/compiler/native/debug/status", native_debugger.capability, name="native_debug_status"),
+    path("api/compiler/native/debug", native_debugger.debug_action, name="native_debug_action"),
     path("api/compiler/onboarding", setup_guide.compiler_onboarding, name="compiler_onboarding"),
     path("api/portal/setup-guide", setup_guide.guide_state, name="setup_guide_state"),
     path("api/teacher/setup-guide", setup_guide.teacher_settings, name="setup_guide_settings"),
@@ -73,6 +96,7 @@ urlpatterns = [
     path("api/compiler/remote-terminal/<uuid:command_id>/complete", views.compiler_remote_terminal_complete, name="compiler_remote_terminal_complete"),
     path("portal/student/", portal_views.student_dashboard, name="student_dashboard"),
     path("portal/student/project-check/", project_runner_page, name="student_project_check"),
+    path("portal/student/enrollment-number/", student_enrollment_prompt, name="student_enrollment_prompt"),
     path("portal/project-submissions/", project_submissions, name="project_submissions"),
     path("api/teacher/project-submissions/student/<int:student_id>/", project_student_sql_uploads),
     path("portal/project-submissions/<int:submission_id>/<str:kind>/", project_submission_download, name="project_submission_download"),

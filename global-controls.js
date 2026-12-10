@@ -162,6 +162,11 @@ window.CompilerMergeObjects = (previous, incoming, names) => {
     layer.append(mirror);
     parent.append(layer);
     let previous = null;
+    let frame = 0;
+    const schedule = () => {
+      if (frame || document.hidden) return;
+      frame = requestAnimationFrame(() => { frame = 0; refresh(); });
+    };
     const refresh = () => {
       if (!input.isConnected) { layer.remove(); return; }
       if (!input.getClientRects().length) { layer.hidden = true; return; }
@@ -197,20 +202,40 @@ window.CompilerMergeObjects = (previous, incoming, names) => {
       if (plain) fragment.append(document.createTextNode(plain));
       mirror.replaceChildren(fragment);
     };
-    input.addEventListener('input', () => requestAnimationFrame(refresh));
-    input.addEventListener('scroll', refresh, { passive: true });
-    installed.set(input, refresh);
+    input.addEventListener('input', schedule);
+    input.addEventListener('change', schedule);
+    input.addEventListener('scroll', schedule, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+      const resize = new ResizeObserver(schedule);
+      resize.observe(input);
+    }
+    installed.set(input, { schedule, changed: () => previous !== input.value });
     refresh();
   }
   function refreshEditors() {
     document.querySelectorAll('#sqlEditor, #terminalInput, #editor, #cliInput').forEach((input) => {
       if (!installed.has(input)) install(input);
-      else installed.get(input)();
+      else {
+        const editor = installed.get(input);
+        if (editor.changed()) editor.schedule();
+      }
     });
   }
   refreshEditors();
-  // Also reflect file loads, font changes and replacement SQL*Plus prompts.
-  window.setInterval(refreshEditors, 200);
+  // Programmatic .value assignments do not emit input events. Keep a cheap
+  // fallback, without measuring or repainting unchanged editors in idle tabs.
+  window.setInterval(() => { if (!document.hidden) refreshEditors(); }, 1000);
+  const refreshVisible = () => {
+    if (document.hidden) return;
+    refreshEditors();
+    document.querySelectorAll('#sqlEditor, #terminalInput, #editor, #cliInput')
+      .forEach(input => installed.get(input)?.schedule());
+  };
+  document.addEventListener('visibilitychange', refreshVisible);
+  window.addEventListener('resize', refreshVisible, { passive: true });
+  document.addEventListener('click', refreshVisible);
+  new MutationObserver(refreshVisible).observe(document.documentElement,
+    { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-palette'] });
 })();
 
 // Keep anchored menus above clipped editor cards while preserving their DOM/events.
@@ -435,6 +460,27 @@ document.addEventListener('change', event => {
   }
 })();
 
+// Read Oracle syntax colors at copy time so clipboard and theme stay aligned.
+window.OracleSyntaxPalette = function () {
+  if (!document.body?.classList.contains('oracle-ide-page')) return null;
+  const style = getComputedStyle(document.body);
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const token = (name, fallback) => style.getPropertyValue('--oracle-syntax-' + name).trim() || fallback;
+  let background = dark ? '#070c18' : '#ffffff';
+  for (let node = document.getElementById('terminalOutput'); node; node = node.parentElement) {
+    const value = getComputedStyle(node).backgroundColor;
+    if (value && value !== 'transparent' && value !== 'rgba(0, 0, 0, 0)') { background = value; break; }
+  }
+  return {
+    'error-message': style.getPropertyValue('--sql-error-message').trim() || (dark ? '#ff6b6b' : '#c62828'),
+    keyword: token('keyword', '#0000ff'),
+    identifier: token('identifier', dark ? '#ffffff' : '#111111'),
+    string: token('string', dark ? '#00ff66' : '#008000'),
+    number: token('number', dark ? '#ff9900' : '#d35400'),
+    comment: dark ? '#8191a7' : '#52647d', background,
+  };
+};
+
 //   Copy terminal SQL with newlines, without prompt labels.
 document.addEventListener('copy', event => {
   // Textarea selections live in selectionStart/End, not the document Range.
@@ -452,9 +498,10 @@ document.addEventListener('copy', event => {
     if(!node.querySelectorAll('.terminal-command-line').length)node.append(document.createTextNode('\n'));
   });
   event.clipboardData.setData('text/plain',fragment.textContent.replace(/\n{3,}/g,'\n\n'));
+  const palette=window.OracleSyntaxPalette?.();
   const sqlColors={
-    'sql-keyword':'#0757c9','sql-string':'#16863d','sql-number':'#b35c00',
-    'sql-comment':'#6f7785','terminal-error':'#d11f3a','error-line':'#d11f3a'
+    'sql-keyword':palette?.keyword||'#0757c9','sql-string':palette?.string||'#16863d','sql-number':palette?.number||'#b35c00',
+    'sql-comment':palette?.comment||'#6f7785','sql-identifier':palette?.identifier||'#172033','terminal-error':'#d11f3a','error-line':'#d11f3a'
   };
   fragment.querySelectorAll('*').forEach(node=>{
     for(const [name,color] of Object.entries(sqlColors)){
@@ -466,6 +513,12 @@ document.addEventListener('copy', event => {
   });
   const htmlContainer=document.createElement('div');
   htmlContainer.style.cssText='font-family:Consolas,monospace;white-space:pre-wrap;color:#172033';
+  if(palette){htmlContainer.style.color=palette.identifier;htmlContainer.style.backgroundColor=palette.background;}
+  const common=selection.getRangeAt(0).commonAncestorContainer;
+  const selectedToken=(common.nodeType===1?common:common.parentElement)?.closest('.sql-keyword,.sql-string,.sql-number,.sql-comment,.sql-identifier');
+  if(selectedToken){
+    for(const [name,color] of Object.entries(sqlColors))if(selectedToken.classList.contains(name)){htmlContainer.style.color=color;break;}
+  }
   htmlContainer.append(fragment);
   event.clipboardData.setData('text/html',htmlContainer.outerHTML.replace(/\r\n?/g,'\n').replace(/\n/g,'<br>').replace(/\t/g,'&nbsp;&nbsp;&nbsp;&nbsp;'));
   event.preventDefault();event.stopImmediatePropagation();
@@ -517,4 +570,83 @@ document.addEventListener('copy', event => {
   window.CompilerWarnings = {hasWarning};
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true});
   else start();
+})();
+
+// Keep terminal indentation separate from keyboard focus navigation.
+(function () {
+  function terminalKeyboardNavigation(event) {
+    const input = event.target;
+    if (!input?.matches?.('textarea#terminalInput, textarea#cliInput') || event.isComposing) return;
+    const focusShortcut = (event.key === 'Tab' && event.ctrlKey && !event.altKey && !event.metaKey)
+      || (event.key === 'Enter' && event.altKey && !event.ctrlKey && !event.metaKey);
+    if (focusShortcut) {
+      const controls = [...document.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')]
+        .filter(node => node.tabIndex >= 0 && !node.matches(':disabled') && !node.closest('[hidden],[inert]') && node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
+      const index = controls.indexOf(input);
+      if (index < 0 || controls.length < 2) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      controls[(index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length].focus({preventScroll:true});
+      return;
+    }
+    if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return;
+    // Let the existing completion handler accept an open suggestion first.
+    const popup = document.getElementById(input.getAttribute('aria-controls'));
+    if (!event.shiftKey && popup && !popup.hidden && popup.querySelector('[role="option"]')) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    const start = input.selectionStart, end = input.selectionEnd;
+    if (event.shiftKey) {
+      const lineStart = input.value.lastIndexOf('\n', start - 1) + 1;
+      const indent = input.value.slice(lineStart).match(/^(?:\t| {1,2})/);
+      if (!indent) return;
+      const count = indent[0].length;
+      input.setRangeText('', lineStart, lineStart + count, 'start');
+      input.setSelectionRange(Math.max(lineStart, start - count), Math.max(lineStart, end - count));
+    } else input.setRangeText('  ', start, end, 'end');
+    input.dispatchEvent(new Event('input', {bubbles:true}));
+  }
+  document.addEventListener('keydown', terminalKeyboardNavigation, true);
+})();
+
+// Guard terminal drafts before autocomplete, Enter, and form handlers can submit.
+(function () {
+  function guardIncompleteTerminalProgram(event) {
+    const input = event.target;
+    if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.isComposing || !input?.matches?.('#terminalInput,#cliInput')) return;
+    const source = input.value;
+    const program = window.CompilerWorkspace?.programComplete(source);
+    if (program === true) return;
+    const header = source.replace(/^(?:\s|--[^\r\n]*(?:\r?\n|$)|\/\*[\s\S]*?\*\/)+/, '');
+    if (!/^CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:NON)?EDITIONABLE\s+)?(?:TRIGGER|TIGGER|TRIGER|TRIGGR|PROCEDURE|FUNCTION|PACKAGE|TYPE)\b/i.test(header)) return;
+    if (program !== false && /(?:^|\n)\s*\/\s*$/.test(source)) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    const next = window.CompilerEditorAssist?.indentation(source, input.selectionStart, input.selectionEnd);
+    input.setRangeText(next?.insert || '\n', input.selectionStart, input.selectionEnd, 'end');
+    if (next) input.setSelectionRange(next.caret, next.caret);
+    input.dispatchEvent(new Event('input', {bubbles:true}));
+  }
+  document.addEventListener('keydown', guardIncompleteTerminalProgram, true);
+})();
+
+// Backspace in leading whitespace returns to the previous two-column indent stop.
+(function () {
+  function backspaceIndentation(event) {
+    const input = event.target;
+    if (event.key !== 'Backspace' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.isComposing
+      || !input?.matches?.('textarea#terminalInput,textarea#cliInput,textarea#sqlEditor,textarea#editor')
+      || input.readOnly || input.disabled || input.selectionStart !== input.selectionEnd) return;
+    const caret = input.selectionStart;
+    const lineStart = input.value.lastIndexOf('\n', caret - 1) + 1;
+    const prefix = input.value.slice(lineStart, caret);
+    if (!/^[ \t]+$/.test(prefix)) return;
+    let count = 1;
+    if (!prefix.endsWith('\t')) {
+      let column = 0;
+      for (const char of prefix) column += char === '\t' ? 2 - column % 2 : 1;
+      count = Math.min(prefix.match(/ +$/)[0].length, column % 2 || 2);
+    }
+    event.preventDefault(); event.stopImmediatePropagation();
+    input.setRangeText('', caret - count, caret, 'end');
+    input.dispatchEvent(new InputEvent('input', {bubbles:true,inputType:'deleteContentBackward'}));
+  }
+  document.addEventListener('keydown', backspaceIndentation, true);
 })();

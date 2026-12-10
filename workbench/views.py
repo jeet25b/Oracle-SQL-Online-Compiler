@@ -518,14 +518,11 @@ def compiler_selection(request):
         return redirect("/portal/")
 
     compiler_options = list(CompilerOption.objects.filter(is_active=True))
-    native_ready = False
-    if any(compiler.engine in {'C', 'CPP'} for compiler in compiler_options):
-        from .native_compiler import runner_status
-        native_ready = runner_status()['ready']
     for compiler in compiler_options:
         native = compiler.engine in {'C', 'CPP'}
+        compiler.workspace_available = native or compiler.execution_ready
         compiler.workspace_url = f'/portal/compiler/{compiler.engine}/' if native else f'/oracle-sql/?engine={compiler.engine}' + ('' if request.user.has_oracle_credentials() else '&promptOracleLogin=1')
-        compiler.availability_label = ('READY' if native_ready else 'EDITOR AVAILABLE · RUNNER SETUP NEEDED') if native else ('READY' if compiler.execution_ready else 'UNAVAILABLE')
+        compiler.availability_label = 'BROWSER · RUNS ON THIS PC' if native else ('READY' if compiler.execution_ready else 'UNAVAILABLE')
         compiler.name = compiler.name.replace("SQL*Plus", "SQLCL").replace("SQL*PLUS", "SQLCL").replace("PL/SQL", "SQL WorkSheet")
         compiler.description = compiler.description.replace("SQL*Plus", "SQLCL").replace("SQL*PLUS", "SQLCL").replace("PL/SQL", "SQL WorkSheet")
     return render(request, "compiler_selection.html", {
@@ -947,6 +944,16 @@ def execute_one(connection, sql, binds, auto_commit, serveroutput=True, serverou
 def sqlplus_feedback(sql, rows_affected, has_result=False):
     if has_result:
         return ""
+    # Preserve quoted object names while normalizing unquoted names for feedback.
+    source = re.sub(r"^(?:\s|--[^\r\n]*(?:\r?\n|$)|/\*[\s\S]*?\*/)+", "", sql)
+    identifier = r'(?:"(?:""|[^"])+"|[A-Za-z][A-Za-z0-9_$#]*)'
+    created = re.match(r'^CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:FORCE|NOFORCE|EDITIONABLE|NONEDITIONABLE|UNIQUE|BITMAP|GLOBAL|PRIVATE|TEMPORARY)\s+)*(MATERIALIZED\s+VIEW|PACKAGE\s+BODY|TYPE\s+BODY|TABLE|VIEW|INDEX|SEQUENCE|SYNONYM|TRIGGER|PROCEDURE|FUNCTION|PACKAGE|TYPE)\s+(' + identifier + r'(?:\s*\.\s*' + identifier + r')?)', source, re.I)
+    if created:
+        object_type = re.sub(r"\s+", " ", created.group(1)).upper()
+        object_name = re.sub(identifier, lambda m: m.group(0) if m.group(0).startswith('"') else m.group(0).upper(), created.group(2))
+        object_name = re.sub(r'\s*\.\s*(?=(?:[^"]*"[^"]*")*[^"]*$)', '.', object_name)
+        verb = "compiled" if object_type in {"TRIGGER", "PROCEDURE", "FUNCTION", "PACKAGE", "PACKAGE BODY", "TYPE", "TYPE BODY"} else "created"
+        return f"{object_type.capitalize()} {object_name} {verb}."
     command = re.sub(r"^\s*(?:EXEC|EXECUTE)\s+", "BEGIN ", sql, flags=re.I).lstrip().upper()
     if re.match(r"^(?:DECLARE|BEGIN)\b", command):
         return "PL/SQL procedure successfully completed."
@@ -1050,6 +1057,10 @@ def _execute_sql_request(request):
     except ValueError as exc: return json_error(exc, 413 if str(exc) == "Request is too large." else 400)
     sql = payload.get("sql")
     if not isinstance(sql, str) or not sql.strip(): return json_error("Provide a SQL statement.")
+    # Reject misspelled trigger definitions before splitting SQL or extracting binds.
+    trigger_header = re.sub(r"^(?:\s|--[^\r\n]*(?:\r?\n|$)|/\*[\s\S]*?\*/)+", "", sql)
+    if re.match(r"^CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:NON)?EDITIONABLE\s+)?(?:TIGGER|TRIGER|TRIGGR)\b", trigger_header, re.I):
+        return json_error("Invalid trigger keyword. Use CREATE TRIGGER (not TIGGER). Complete the entire trigger and finish with / on its own line.")
     session = current_oracle_session(request)
     if not session: return json_error("Connect to Oracle first.", 401)
     started = time.monotonic(); connection = None; failing = ""
@@ -1245,7 +1256,7 @@ def _execute_sql_request(request):
                 output.extend(output_lines)
                 message = (f"Query completed ({len(result_rows)} rows)" if result_columns else
                            sqlplus_feedback(statement, rows_affected) if payload.get("sqlplus") else
-                           f"Statement {len(messages)+1} executed")
+                           (sqlplus_feedback(statement, rows_affected) if re.match(r"^\s*CREATE\b", statement, re.I) else f"Statement {len(messages)+1} executed"))
                 messages.append(message)
                 statement_row_count = len(result_rows) if result_columns else max(0, rows_affected or 0)
                 statement_message = message

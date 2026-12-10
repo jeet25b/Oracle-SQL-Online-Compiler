@@ -1,5 +1,5 @@
-﻿param(
-  [ValidateSet('EnsureService', 'Status', 'Health', 'RestartOnly', 'StartOnly', 'Stop', 'Open', 'Logs')]
+param(
+  [ValidateSet('EnsureService', 'Status', 'Health', 'RestartOnly', 'StartOnly', 'Stop', 'Open', 'Logs', 'Website')]
   [string]$Action = 'StartOnly'
 )
 
@@ -187,8 +187,13 @@ function Open-WorkbenchPage {
 
 try {
   switch ($Action) {
+    'Website' { Write-Host ('Open website: ' + $webUrl) -ForegroundColor Cyan }
     'Status' {
-      if (Test-WorkbenchResponding) { Write-Host 'SERVER STATUS: RUNNING' -ForegroundColor Green }
+      if (Test-WorkbenchResponding) {
+        Write-Host 'SERVER STATUS: RUNNING' -ForegroundColor Green
+        Write-Host "Project: $projectPath"
+
+      }
       else { Write-Host 'SERVER STATUS: STOPPED' -ForegroundColor Red }
     }
     'Health' {

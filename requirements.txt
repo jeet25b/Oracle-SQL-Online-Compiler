@@ -4,3 +4,5 @@ cryptography>=42,<51
 Pillow>=11
 whitenoise>=6.8,<7
 pywhatkit==5.4
+
+pywinpty>=3.1,<4; sys_platform == "win32"

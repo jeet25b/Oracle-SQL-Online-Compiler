@@ -400,3 +400,46 @@
   position:sticky;bottom:8px;left:auto;top:auto;max-width:100%;
   margin-top:-18px;isolation:isolate;
 }
+
+/* Shared interaction polish: palette-aware in both themes and future modules. */
+:root[data-theme] .dashboard-page .side-link {
+  position: relative;
+  color: var(--text) !important;
+  background: transparent;
+  transition: background-color .15s ease, color .15s ease;
+}
+:root[data-theme] .dashboard-page .side-link:is(:hover, :focus-visible) {
+  color: var(--text) !important;
+  background: var(--accent-soft) !important;
+  transform: none;
+}
+:root[data-theme] .dashboard-page .side-link:is(.active, [aria-current="page"]),
+:root[data-theme] .dashboard-page .side-link:is(.active, [aria-current="page"]):is(:hover, :focus-visible) {
+  color: var(--text) !important;
+  background: color-mix(in srgb, var(--accent) 25%, var(--surface)) !important;
+  box-shadow: inset 3px 0 0 var(--accent-strong) !important;
+  font-weight: 700;
+}
+:root[data-theme][dir="rtl"] .dashboard-page .side-link:is(.active, [aria-current="page"]) {
+  box-shadow: inset -3px 0 0 var(--accent-strong) !important;
+}
+.dashboard-page :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 3px;
+}
+.dashboard-page :is(button, input, select, textarea):disabled { cursor: not-allowed; }
+.dashboard-page :is(h1, h2, h3) { text-wrap: balance; }
+.dashboard-page :is(.notification-item, .sidebar-user-name) { overflow-wrap: anywhere; }
+.dashboard-page .notification-count { background: var(--accent-strong); color: var(--on-accent); }
+@media (max-width: 650px) {
+  .dashboard-page .dashboard-topbar > *, .dashboard-page .top-actions > * { max-width: 100%; }
+  .dashboard-page .notification-menu { inset-inline-end: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

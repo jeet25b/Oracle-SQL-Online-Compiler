@@ -4,9 +4,9 @@ from .sql_lexer import split_statements, bind_names, prepare_statement
 
 
 class SqlLexicalTests(SimpleTestCase):
-    def test_execution_copy_repairs_suffix_and_reduces_extra_whitespace(self):
+    def test_execution_copy_repairs_suffix_and_preserves_other_whitespace(self):
         original = 'INSERT   INTO EMPLOYEE  SELECT * FROM EMPLOYEE   _BACKUP;'
-        self.assertEqual(prepare_statement(original), 'INSERT INTO EMPLOYEE SELECT * FROM EMPLOYEE_BACKUP')
+        self.assertEqual(prepare_statement(original), 'INSERT   INTO EMPLOYEE  SELECT * FROM EMPLOYEE_BACKUP')
         self.assertIn('EMPLOYEE   _BACKUP', original)
 
     def test_whitespace_cleanup_preserves_literals_names_comments_and_aliases(self):
@@ -15,7 +15,7 @@ class SqlLexicalTests(SimpleTestCase):
         self.assertIn("'two  spaces'", result)
         self.assertIn("q'[keep   this]'", result)
         self.assertIn('"EMPLOYEE _BACKUP"', result)
-        self.assertIn('EMPLOYEE e -- keep  comment\nWHERE', result)
+        self.assertIn('EMPLOYEE e -- keep  comment\n WHERE', result)
 
     def test_sql_and_quoted_data(self):
         sql = "SELECT q'[isn't; :fake]' FROM DUAL; SELECT ';' FROM DUAL;"
@@ -76,3 +76,27 @@ class TriggerBindTests(SimpleTestCase):
         session._exchange = Mock()
         self.assertEqual(session._missing_binds('CREATE TRIGGER t BEFORE UPDATE ON emp FOR EACH ROW BEGIN :NEW.salary := :OLD.salary; END;'), [])
         session._exchange.assert_not_called()
+
+
+class ExecutionWhitespaceLayoutTests(SimpleTestCase):
+    def test_plsql_layout_is_preserved(self):
+        source = '  DECLARE\n\n    CURSOR c IS SELECT 1 FROM dual;\nBEGIN\n\tNULL;\nEND;\n'
+        self.assertEqual(prepare_statement(source), source)
+
+    def test_invisible_separators_do_not_join_trigger_words(self):
+        from .sql_lexer import normalize_execution_whitespace
+        source = 'CREATE TRIGGER t\vBEFORE INSERT ON emp\u200bFOR EACH ROW\vBEGIN\vNULL;\vEND;'
+        expected = 'CREATE TRIGGER t\n\tBEFORE INSERT ON emp FOR EACH ROW\n\tBEGIN\n\tNULL;\n\tEND;'
+        self.assertEqual(normalize_execution_whitespace(source), expected)
+        self.assertEqual(normalize_execution_whitespace(expected), expected)
+
+    def test_literals_identifiers_and_comments_are_unchanged(self):
+        from .sql_lexer import normalize_execution_whitespace
+        source = "SELECT\u00a0'a\vb', q'[x\u200by]', \"a\u200bb\" FROM dual -- keep\u200bcomment\n/* keep\vcomment */"
+        self.assertEqual(normalize_execution_whitespace(source), source.replace('SELECT\u00a0', 'SELECT '))
+
+    def test_blank_lines_and_line_endings_are_preserved(self):
+        from .sql_lexer import normalize_execution_whitespace
+        source = 'BEGIN\r\n\r\n    NULL;\r\nEND;\r\n'
+        self.assertEqual(normalize_execution_whitespace(source), source)
+        self.assertEqual(normalize_execution_whitespace('emp\n  _backup'), 'emp\n  _backup')

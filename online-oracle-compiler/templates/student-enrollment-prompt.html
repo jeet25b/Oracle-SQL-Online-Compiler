@@ -1,0 +1,13 @@
+{% extends "base-dashboard.html" %}
+{% block page_title %}Roll or enrollment number{% endblock %}
+{% block page_heading %}Enter your roll or enrollment number{% endblock %}
+{% block dashboard_content %}
+<section class="content-card">
+  <p>Enter the number assigned by your school or college. The portal uses it to identify your project and lab uploads.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ enrollment_form.as_p }}
+    <button class="dashboard-help-button" type="submit">Save and continue</button>
+  </form>
+</section>
+{% endblock %}

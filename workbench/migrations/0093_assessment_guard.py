@@ -1,0 +1,8 @@
+import django.db.models.deletion
+import django.utils.timezone
+from django.conf import settings
+from django.db import migrations, models
+
+class Migration(migrations.Migration):
+    dependencies = [('workbench', '0092_project_lab_submission')]
+    operations = [migrations.CreateModel(name='AssessmentGuardState', fields=[('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')), ('kind', models.CharField(max_length=16)), ('activity_id', models.PositiveBigIntegerField()), ('attempt_key', models.CharField(max_length=64)), ('deadline', models.DateTimeField(blank=True, null=True)), ('started_at', models.DateTimeField(blank=True, null=True)), ('last_seen_at', models.DateTimeField(blank=True, null=True)), ('locked_at', models.DateTimeField(blank=True, null=True)), ('max_violations', models.PositiveSmallIntegerField(default=3)), ('violation_count', models.PositiveIntegerField(default=0)), ('events', models.JSONField(blank=True, default=list)), ('answers', models.JSONField(blank=True, default=dict)), ('pending_reason', models.CharField(blank=True, max_length=32)), ('submission_reason', models.CharField(blank=True, max_length=32)), ('submitted_at', models.DateTimeField(blank=True, null=True)), ('result', models.JSONField(blank=True, default=dict)), ('created_at', models.DateTimeField(default=django.utils.timezone.now)), ('student', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='assessment_guards', to=settings.AUTH_USER_MODEL))], options={'indexes': [models.Index(fields=['submitted_at', 'deadline'], name='assessment_guard_expiry')], 'constraints': [models.UniqueConstraint(fields=('student', 'kind', 'activity_id', 'attempt_key'), name='assessment_guard_attempt')]})]

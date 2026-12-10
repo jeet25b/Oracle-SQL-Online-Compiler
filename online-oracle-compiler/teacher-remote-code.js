@@ -262,7 +262,7 @@
     const text = source.trim();
     if (!text) return false;
     if (/^(?:DESC(?:RIBE)?|SET|SHOW|DEFINE|UNDEFINE|PROMPT|REM(?:ARK)?|HELP|HISTORY|TIMING|CLEAR|LIST|APPEND|CHANGE|INPUT|DEL|RUN|EXIT|QUIT|DISCONNECT|CONNECT|CONN|START|GET|SAVE|SPOOL)\b[^\n]*(?:\n|$)/i.test(text)) return true;
-    if (/^(?:DECLARE|BEGIN|CREATE\s+(?:OR\s+REPLACE\s+)?(?:EDITIONABLE\s+)?(?:PROCEDURE|FUNCTION|PACKAGE|TRIGGER|TYPE)\b)/i.test(text)) return /(?:^|\n)\s*\/\s*$/.test(text);
+    if (/^(?:DECLARE|BEGIN|CREATE\s+(?:OR\s+REPLACE\s+)?(?:EDITIONABLE\s+)?(?:PROCEDURE|FUNCTION|PACKAGE|TRIGGER|TIGGER|TRIGER|TRIGGR|TYPE)\b)/i.test(text)) return /(?:^|\n)\s*\/\s*$/.test(text);
     return /;\s*$/.test(text);
   }
 
@@ -314,7 +314,7 @@
   function worksheetStatementComplete(source) {
     const text = String(source || '').trim();
     return remoteStatementComplete(text)
-      || (/^(?:DECLARE|BEGIN|CREATE\s+(?:OR\s+REPLACE\s+)?(?:EDITIONABLE\s+)?(?:PROCEDURE|FUNCTION|PACKAGE|TRIGGER|TYPE)\b)/i.test(text) && /\bEND\s*;\s*$/i.test(text));
+      || (/^(?:DECLARE|BEGIN|CREATE\s+(?:OR\s+REPLACE\s+)?(?:EDITIONABLE\s+)?(?:PROCEDURE|FUNCTION|PACKAGE|TRIGGER|TIGGER|TRIGER|TRIGGR|TYPE)\b)/i.test(text) && /\bEND\s*;\s*$/i.test(text));
   }
 
   function runWorksheetStatement() {

@@ -57,10 +57,10 @@ def student_daily_task_feed(request):
     from .portal_views import _active_portal_role
     if _active_portal_role(request) != PortalUser.Role.STUDENT:
         return JsonResponse({"error": "Student access required."}, status=403)
+    # A student's first submission is final, including incorrect answers that
+    # are awaiting review. Do not put submitted questions back in Pending.
     completed_ids = set(Submission.objects.filter(
         student=request.user,
-    ).filter(
-        Q(is_correct=True) | ~Q(status__in=[Submission.Status.REVIEWED, Submission.Status.AUTO_GRADED]),
     ).values_list("assignment_id", flat=True))
     tasks = available_daily_tasks_for_student(request.user).order_by("pk").values(
         "pk", "title", "instructions", "general_instructions", "class_section__course__name",
@@ -92,8 +92,8 @@ def daily_task_history(request):
     ).first()
     if not task:
         return JsonResponse({"error": "This question is not enabled for you."}, status=404)
-    if Submission.objects.filter(assignment=task, student=request.user, is_correct=True).exists():
-        return JsonResponse({"error": "Your answer is marked correct. Further attempts are locked."}, status=409)
+    if Submission.objects.filter(assignment=task, student=request.user).exists():
+        return JsonResponse({"error": "You have already submitted an answer for this question. Resubmission is locked."}, status=409)
     history = CompilerQueryHistory.objects.filter(student=request.user, status="success")
     requested_source = request.GET.get("source", "").strip()
     if requested_source in CompilerQueryHistory.Source.values:
@@ -179,15 +179,12 @@ def submit_daily_task_answer(request):
             "pk", "is_correct", "first_attempt_at", "submitted_at",
         ).filter(assignment=task, student=request.user)
         submission = next(iter(locked_submissions), None)
-        if submission is None:
-            submission = Submission.objects.create(
-                assignment=task, student=request.user, answer="",
-                first_attempt_at=now, last_attempt_at=now, submitted_at=now,
-            )
-        if submission.is_correct:
-            return JsonResponse({"error": "Your answer is marked correct. Further attempts are locked."}, status=409)
-        if submission.status == Submission.Status.DISPUTED:
-            return JsonResponse({"error": "Your answer is under dispute review. Wait for your teacher’s response before retrying."}, status=409)
+        if submission is not None:
+            return JsonResponse({"error": "You have already submitted an answer for this question. Resubmission is locked."}, status=409)
+        submission = Submission.objects.create(
+            assignment=task, student=request.user, answer="",
+            first_attempt_at=now, last_attempt_at=now, submitted_at=now,
+        )
         submission.answer = answer
         submission.first_attempt_at = submission.first_attempt_at or submission.submitted_at or now
         submission.last_attempt_at = now
@@ -246,6 +243,9 @@ def save_daily_task_group(request, task_id):
     anchor = available_daily_tasks_for_student(request.user).filter(pk=task_id).first()
     if not anchor:
         return JsonResponse({"error": "This daily task is not currently available."}, status=404)
+    from .assessment_guard import write_error
+    protection_error=write_error(anchor,'daily_task',request.user)
+    if protection_error:return JsonResponse({'error':protection_error},status=403)
     tasks = list(available_daily_tasks_for_student(request.user).filter(
         pk__in=daily_task_mappings(anchor).values("pk"),
     ).order_by("pk"))
@@ -376,10 +376,10 @@ def submit_daily_task_group(request, task_id):
                 current = next(iter(submission_query.select_for_update()), None)
             else:
                 current = submission_query.first()
-            if current and (current.is_correct or current.status == Submission.Status.DISPUTED):
+            if current:
                 results.append({"taskId": task.pk, "state": current.review_state, "isCorrect": current.is_correct,
                                 "score": float(current.score) if current.score is not None else None,
-                                "feedback": current.feedback, "answered": bool(current.answer)})
+                                "feedback": current.feedback, "answered": bool(current.answer), "locked": True})
                 continue
             draft = DailyTaskAnswerDraft.objects.filter(assignment=task, student=request.user).first()
             if timer_expired:
@@ -485,16 +485,13 @@ def submit_latest_sqlcl_daily_task_answer(request):
             "pk", "is_correct", "first_attempt_at", "submitted_at",
         ).filter(assignment=task, student=request.user)
         submission = next(iter(locked_submissions), None)
-        created = submission is None
-        if submission is None:
-            submission = Submission.objects.create(
-                assignment=task, student=request.user, answer="",
-                first_attempt_at=now, last_attempt_at=now, submitted_at=now,
-            )
-        if submission.is_correct:
-            return JsonResponse({"error": "Your answer is marked correct. Further attempts are locked."}, status=409)
-        if submission.status == Submission.Status.DISPUTED:
-            return JsonResponse({"error": "Your answer is under dispute review. Wait for your teacher’s response before retrying."}, status=409)
+        if submission is not None:
+            return JsonResponse({"error": "You have already submitted an answer for this question. Resubmission is locked."}, status=409)
+        submission = Submission.objects.create(
+            assignment=task, student=request.user, answer="",
+            first_attempt_at=now, last_attempt_at=now, submitted_at=now,
+        )
+        created = True
         statement = CompilerQueryHistory.objects.filter(
             student=request.user,
             source=CompilerQueryHistory.Source.SQLPLUS,
@@ -634,6 +631,9 @@ def _submit_test_history_answer(request, test_id, question_id, history=None, ans
     question = test.questions.filter(pk=question_id).first()
     if not question:
         return JsonResponse({"error": "This question does not belong to the selected test."}, status=404)
+    existing_attempt = TestAttempt.objects.filter(test=test, student=request.user).first()
+    if existing_attempt and TestAnswer.objects.filter(attempt=existing_attempt, question=question).exists():
+        return JsonResponse({"error": "An answer has already been saved for this question. Resubmission is locked."}, status=409)
     if history is not None:
         answer_text = history.sql
     answer_text = str(answer_text or "").strip()
@@ -661,6 +661,8 @@ def _submit_test_history_answer(request, test_id, question_id, history=None, ans
         attempt = TestAttempt.objects.select_for_update().get(pk=attempt.pk)
         if attempt.submitted_at:
             return JsonResponse({"error": "This test has already been submitted."}, status=409)
+        if TestAnswer.objects.filter(attempt=attempt, question=question).exists():
+            return JsonResponse({"error": "An answer has already been saved for this question. Resubmission is locked."}, status=409)
         TestAnswer.objects.update_or_create(
             attempt=attempt,
             question=question,
@@ -682,7 +684,7 @@ def _submit_test_history_answer(request, test_id, question_id, history=None, ans
             attempt.save(update_fields=("submitted_at", "status", "score"))
     is_correct = grade.get("is_correct") if grade else None
     if grade:
-        message = "Correct." if is_correct else "Incorrect. Choose another successful statement and try again."
+        message = "Correct." if is_correct else "Incorrect. This question's submitted answer is locked; continue to the next question."
     else:
         message = "Answer saved. Continue to the next test question."
     return JsonResponse({
@@ -1227,25 +1229,8 @@ def daily_tasks(request):
                             assignment=task, student=request.user,
                             defaults={"answer": answer, "is_late": late_submission(task, now), "first_attempt_at": now, "last_attempt_at": now, "submitted_at": now},
                         )
-                        if submission.is_correct:
-                            message = "Your answer is marked correct. Further attempts are locked."
-                        elif submission.status == Submission.Status.DISPUTED:
-                            message = "Your answer is under dispute review. Wait for your teacher’s response before retrying."
-                        elif not created:
-                            submission.first_attempt_at = submission.first_attempt_at or submission.submitted_at
-                            submission.last_attempt_at = now
-                            submission.submitted_at = now
-                            submission.answer = answer
-                            submission.is_late = late_submission(task, now)
-                            submission.status = Submission.Status.SUBMITTED
-                            submission.reviewed_at = None
-                            submission.feedback = ""
-                            submission.score = None
-                            submission.dispute_message = ""
-                            submission.disputed_at = None
-                            submission.dispute_response = ""
-                            submission.dispute_resolved_at = None
-                            submission.save(update_fields=("is_late", "first_attempt_at", "last_attempt_at", "submitted_at", "answer", "status", "reviewed_at", "feedback", "score", "dispute_message", "disputed_at", "dispute_response", "dispute_resolved_at"))
+                        if not created:
+                            message = "You have already submitted an answer for this question. Resubmission is locked."
                         if not message:
                             evaluated_task, submitted_answer, submitted_at = task, answer, submission.last_attempt_at
                 if not message and evaluated_task:
@@ -1279,8 +1264,7 @@ def daily_tasks(request):
             last.daily_group_last = True
             last.daily_group_count = len(group)
             last.daily_group_open = any(
-                not item.student_submission or
-                (not item.student_submission.is_correct and item.student_submission.status != Submission.Status.DISPUTED)
+                not item.student_submission
                 for item in group
             )
     if teacher:

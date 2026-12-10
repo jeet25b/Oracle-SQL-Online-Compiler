@@ -72,7 +72,8 @@
     return false;
   }
   let messageFocusScheduled = false;
-  new MutationObserver(() => {
+  new MutationObserver(records => {
+    if (records.every(record => (record.target.nodeType===1?record.target:record.target.parentElement)?.closest('.native-ide .xterm, .native-ide .monaco-editor'))) return;
     if (messageFocusScheduled) return;
     messageFocusScheduled = true;
     requestAnimationFrame(() => { messageFocusScheduled = false; focusActionMessage(); });

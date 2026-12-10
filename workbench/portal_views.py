@@ -150,8 +150,13 @@ def student_session_status(request):
 
 
 PROJECT_DIR = Path(settings.BASE_DIR) / "online-oracle-compiler"
-PORTAL_ASSETS = {"light-typography.css", "compiler-onboarding.js", "compiler-feature-tour.js", "compiler-feature-tour.css", "compiler-header.js", "compiler-introduction.js", "compiler-introduction.css", "question-import.js","history-sql.js","history-sql.css","workspace-ui.css", "workspace-ui.js", "workspace-session-ui.js", "workspace-daily-task.js", "setup-guide.js", "setup-guide.css", "class-management.css","class-management.js","daily-tasks.js","student-session.js", "notifications.js", "contact-verification.js", "compiler-activity-client.js", "workspace-core.js", "editor-assist.js", "login-autofill.js", "app.js", "styles.css", "dashboard.css", "dashboard.js", "teacher-activity.js", "teacher-attendance.js", "teacher-history.js", "teacher-remote-code.js", "search-suggestions.js", "palette.css", "palette.js", "theme.css", "theme.js", "theme-controls.css", "theme-controls.js", "portal-3d.css", "oracle-sql-ide.css", "oracle-sql-ide-extra.css", "oracle-sql-ide-layout.css", "oracle-sql-ide.js", "compiler-icon-controls.css"}
-TEMPLATE_ENGINE = Engine(dirs=[str(PROJECT_DIR / "templates")], autoescape=True)
+PORTAL_ASSETS = {"workbench-pro.js", "workbench-pro.css", "native-workspace.js","native-programs.js", "native-shell.js", "native-console.js", "native-assignments.js", "native-file-checker.js", "native-file-checker.css", "native-history.js", "native-sharing.js", "native-project.js", "native-wasm.js", "native-wasm-worker.js", "native-terminal.js", "native-build.js", "native-compiler.css", "native-compiler.js", "native-debugger.js", "native-ide.js", "light-typography.css", "compiler-onboarding.js", "compiler-feature-tour.js", "compiler-feature-tour.css", "compiler-header.js", "compiler-introduction.js", "compiler-introduction.css", "question-import.js","history-sql.js","history-sql.css","workspace-ui.css", "workspace-ui.js", "workspace-session-ui.js", "workspace-daily-task.js", "setup-guide.js", "setup-guide.css", "class-management.css","class-management.js","daily-tasks.js","student-session.js", "notifications.js", "contact-verification.js", "compiler-activity-client.js", "workspace-core.js", "editor-assist.js", "login-autofill.js", "app.js", "styles.css", "dashboard.css", "dashboard.js", "teacher-activity.js", "teacher-attendance.js", "teacher-history.js", "teacher-remote-code.js", "search-suggestions.js", "palette.css", "palette.js", "theme.css", "theme.js", "theme-controls.css", "theme-controls.js", "portal-3d.css", "oracle-sql-ide.css", "oracle-sql-ide-extra.css", "oracle-sql-ide-layout.css", "oracle-sql-ide.js", "compiler-icon-controls.css"}
+PORTAL_ASSETS.add('native-terminal-ui.js')
+PORTAL_ASSETS.add('native-editor-controls.js')
+PORTAL_ASSETS.update({'assessment-guard.js','assessment-guard.css'})
+TEMPLATE_ENGINE = Engine(dirs=[str(PROJECT_DIR / "templates")], autoescape=True,
+    libraries={"i18n": "django.templatetags.i18n"},
+    builtins=["workbench.templatetags.portal_assets"])
 PORTAL_ROLES = (PortalUser.Role.ADMIN, PortalUser.Role.TEACHER, PortalUser.Role.STUDENT)
 logger = logging.getLogger(__name__)
 
@@ -225,12 +230,18 @@ def portal_asset(request, asset):
         conditional['Cache-Control'] = cache_control
         conditional['ETag'] = etag
         conditional['Last-Modified'] = http_date(stat.st_mtime)
+        if asset == 'native-wasm-worker.js':
+            conditional['Cross-Origin-Embedder-Policy'] = 'require-corp'
+            conditional['Cross-Origin-Resource-Policy'] = 'same-origin'
         return conditional
     content_type = mimetypes.guess_type(asset)[0] or "application/octet-stream"
     response = FileResponse(asset_path.open("rb"), content_type=content_type)
     response["Cache-Control"] = cache_control
     response['ETag'] = etag
     response['Last-Modified'] = http_date(stat.st_mtime)
+    if asset == 'native-wasm-worker.js':
+        response['Cross-Origin-Embedder-Policy'] = 'require-corp'
+        response['Cross-Origin-Resource-Policy'] = 'same-origin'
     return response
 
 
@@ -318,8 +329,8 @@ def portal_login_api(request):
     request.session["attendance_session_id"] = attendance.pk
     AuditEvent.objects.create(actor=user, action="login", target=user.username)
     next_page = "/portal/choose-role/" if len(roles) > 1 else _dashboard_path(roles[0])
-    if roles == [PortalUser.Role.STUDENT] and user.class_selection_required:
-        next_page = "/portal/choose-class/"
+    if roles == [PortalUser.Role.STUDENT]:
+        next_page = _student_login_destination(user)
     return JsonResponse({"ok": True, "next": next_page})
 
 
@@ -351,9 +362,24 @@ def portal_select_role(request):
     if role not in _available_portal_roles(request.user):
         return JsonResponse({"error": "Choose a role assigned to this account."}, status=403)
     request.session["portal_active_role"] = role
-    if role == PortalUser.Role.STUDENT and request.user.class_selection_required:
-        return JsonResponse({"ok": True, "next": "/portal/choose-class/"})
+    if role == PortalUser.Role.STUDENT:
+        return JsonResponse({"ok": True, "next": _student_login_destination(request.user)})
     return JsonResponse({"ok": True, "next": _dashboard_path(role)})
+
+
+def _student_enrollment_number(user):
+    number = (user.profile_data or {}).get('institution_enrollment_number')
+    if isinstance(number, str) and 0 < len(number.strip()) <= 32:
+        return number.strip()
+    return ''
+
+
+def _student_login_destination(user):
+    if not _student_enrollment_number(user):
+        return '/portal/student/enrollment-number/'
+    if user.class_selection_required:
+        return '/portal/choose-class/'
+    return _dashboard_path(PortalUser.Role.STUDENT)
 
 
 def _otp_digest(challenge_id, code):
@@ -1385,6 +1411,11 @@ def _test_results_csv_report(teacher):
 
 def _auto_finalize_expired_test(attempt, test):
     """Auto-finalize and grade student attempt whose time limit expired."""
+    from .assessment_guard import enabled,get_guard,due_reason,finalize
+    if enabled():
+        guard,_=get_guard(test,'test',attempt.student)
+        if due_reason(guard):finalize(guard.pk)
+        return
     try:
         from decimal import Decimal
         from .portal_views import _grade_sql_test_answers
@@ -1663,6 +1694,7 @@ def portal_tests(request):
                     "total_marks": str(sum(question_marks)), "grading_mode": grading_mode,
                     "allow_typed_answer": request.POST.get("allow_typed_answer")=="on",
                     "allow_unexecuted_statements": request.POST.get("allow_unexecuted_statements") == "on",
+                    "restrict_paste": (request.POST.get("restrict_paste")=="on") if request.POST.get("paste_policy_present")=="1" else True,
                     "email_results_on_submit": request.POST.get("email_results_on_submit") in ("on","1"),
                     "questions": [{"prompt":prompt,"expected_sql":expected_sql[index] if index<len(expected_sql) else "", "verification_sql":verification_sql[index] if index<len(verification_sql) else "", "marks":str(question_marks[index] if index<len(question_marks) else def_m)} for index,prompt in enumerate(questions)],
                 })
@@ -2491,7 +2523,7 @@ def teacher_remote_code_dashboard(request):
         elif audience != "all" and not share_code_error and not any(target.values()):
             share_code_error = "Choose a student, class, or lab from your teaching scope."
         if not share_code_error and editor_kind not in SharedCompilerCode.EditorKind.values:
-            share_code_error = "Choose SQLCL or SQL WorkSheet."
+            share_code_error = "Choose SQLCL, SQL WorkSheet, C or C++."
         if not share_code_error:
             SharedCompilerCode.objects.create(created_by=request.user, title=title, code=code, editor_kind=editor_kind, all_students=audience == "all", **target)
             share_code_message = "Code shared with all active students." if audience == "all" else "Code shared. Students can view and copy it from their portal."

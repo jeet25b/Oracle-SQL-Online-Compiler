@@ -19,7 +19,12 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "development-only-change-before
 DB_CREDENTIALS_ENCRYPTION_KEY = os.environ.get("DB_CREDENTIALS_ENCRYPTION_KEY", "")
 DEBUG = os.environ.get("DJANGO_DEBUG", "false").lower() == "true"
 ALLOWED_HOSTS = [item.strip() for item in os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,JEET-PC").split(",") if item.strip()]
-CSRF_TRUSTED_ORIGINS = [f"https://{host.lower()}:3000" for host in ALLOWED_HOSTS if host != "*"]
+# Explicit public origins support reverse proxies using standard HTTPS ports.
+# Preserve the existing workstation origins when no override is provided.
+CSRF_TRUSTED_ORIGINS = [item.strip() for item in os.environ.get(
+    "DJANGO_CSRF_TRUSTED_ORIGINS",
+    ",".join(f"https://{host.lower()}:3000" for host in ALLOWED_HOSTS if host != "*"),
+).split(",") if item.strip()]
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
@@ -30,6 +35,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.gzip.GZipMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -45,7 +51,7 @@ ROOT_URLCONF = "oraplay.urls"
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
     "DIRS": [BASE_DIR, BASE_DIR / "templates", BASE_DIR / "online-oracle-compiler" / "templates"], "APP_DIRS": True,
-    "OPTIONS": {"context_processors": [
+    "OPTIONS": {"builtins": ["workbench.templatetags.portal_assets"], "context_processors": [
         "django.template.context_processors.debug", "django.template.context_processors.request",
         "django.contrib.auth.context_processors.auth", "django.contrib.messages.context_processors.messages",
     ]},
@@ -70,7 +76,10 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+# English first; add reviewed catalogs here before exposing another language.
 LANGUAGE_CODE = "en-us"
+LANGUAGES = [("en-us", "English")]
+LOCALE_PATHS = [BASE_DIR / "locale"]
 TIME_ZONE = "Asia/Kolkata"
 USE_I18N = True
 USE_TZ = True

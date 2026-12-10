@@ -258,6 +258,8 @@ def classwork_hub(request):
             action = request.POST.get("action", "")
             item_id = request.POST.get("item_id", "")
             item = get_object_or_404(items, pk=item_id) if item_id.isdigit() else None
+            if action == "submit" and item and hasattr(item,'native_programming'):
+                return redirect('native_programming_assignment',assignment_id=item.native_programming.pk)
             if action == "submit" and item and item.kind != ClassworkItem.Kind.MATERIAL:
                 existing = ClassworkSubmission.objects.filter(item=item, student=request.user).first()
                 if existing and existing.status == ClassworkSubmission.Status.GRADED:

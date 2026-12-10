@@ -85,7 +85,7 @@ def assessment_context(item, kind, run, user):
         if submission and submission.answer:
             saved_answers[str(item.pk)] = submission.answer
         if submission:
-            is_submitted = bool(submission.is_correct or submission.status == Submission.Status.DISPUTED)
+            is_submitted = True
     duration = getattr(item, 'duration_minutes', None)
     
     # Calculate effective duration: if student logged in late, restrict to end time unless teacher allowed full duration
@@ -117,7 +117,7 @@ def assessment_context(item, kind, run, user):
         'starterSql':getattr(item,'starter_sql',''),
         'durationMinutes':duration,
         'totalMarks':total_marks,
-        'startedAt':started_at}
+        'startedAt':started_at, 'security':__import__('workbench.assessment_guard',fromlist=['context_for']).context_for(item,kind,user)}
 
 
 @login_required
@@ -170,8 +170,11 @@ def save_answer(request,item,run,question_id,index,unexecuted_sql=''):
     if run.activity_kind == 'test':
         question = item.questions.get(pk=question_id)
         attempt,_ = TestAttempt.objects.get_or_create(test=item,student=request.user)
+        attempt = TestAttempt.objects.select_for_update().get(pk=attempt.pk)
         if attempt.submitted_at:
             raise ValueError('This test has already been submitted.')
+        if TestAnswer.objects.filter(attempt=attempt, question=question).exists():
+            raise ValueError('An answer has already been saved for this question. Resubmission is locked.')
         TestAnswer.objects.update_or_create(attempt=attempt,question=question,defaults={'answer':sql,'is_correct':None,'score':None,'feedback':''})
     else:
         DailyTaskAnswerDraft.objects.update_or_create(
@@ -232,6 +235,8 @@ def submit_assessment(request,item,run):
                     continue
                 if question_id not in valid_question_ids or result.get('status') != 'success' or result.get('inputMethod') != 'typed':
                     continue
+                if answers.get(question_id, '').strip():
+                    continue
                 executed_answer = str(result.get('statement') or '').strip()
                 if not executed_answer:
                     continue
@@ -245,7 +250,7 @@ def submit_assessment(request,item,run):
             # Check if this is an automatic submission on time completion
             payload = getattr(request, '_sandbox_payload', {})
             now = timezone.now()
-            is_time_up = payload.get('autoSubmit') is True
+            is_time_up = False
             if not is_time_up and attempt.started_at and item.duration_minutes:
                 is_time_up = (now - attempt.started_at).total_seconds() >= (item.duration_minutes * 60)
 
@@ -254,7 +259,7 @@ def submit_assessment(request,item,run):
                     payload_question_id = str(payload.get('questionId', ''))
                     current_sql = str(payload.get('sql', '')).strip()
                     current_question = next((question for question in questions if str(question.pk) == payload_question_id), None)
-                    if current_question and current_sql:
+                    if current_question and current_sql and not answers.get(current_question.pk, '').strip():
                         statements = checked_statements(current_sql)
                         if len(statements) != 1:
                             raise ValueError('Submit one SQL statement per test question.')
@@ -367,6 +372,7 @@ def submit_assessment(request,item,run):
 @login_required
 @never_cache
 @require_http_methods(['POST'])
+@transaction.atomic
 def assessment_action(request,kind,item_id):
     if not same_origin(request):
         return JsonResponse({'error':'Cross-origin request blocked.'},status=403)
@@ -376,10 +382,12 @@ def assessment_action(request,kind,item_id):
             raise ValueError('This test has already been submitted. Your saved answers are available for review.')
         if kind == 'daily_task':
             saved_submission = Submission.objects.filter(assignment=item, student=request.user).first()
-            if saved_submission and (saved_submission.is_correct or saved_submission.status == Submission.Status.DISPUTED):
-                raise ValueError('This daily task is already submitted and locked. Your answer is available for review.')
+            if saved_submission:
+                raise ValueError('This daily task has already been submitted and is locked. Your answer is available for review.')
         payload = json.loads(request.body or '{}')
         action = payload.get('action')
+        from .assessment_guard import lock_for_write
+        protected_guard=lock_for_write(item,kind,request.user)
         if action == 'start':
             if kind == 'test' and TestAttempt.objects.filter(test=item,student=request.user,submitted_at__isnull=False).exists():
                 raise ValueError('This test has already been submitted.')
@@ -430,6 +438,9 @@ def assessment_action(request,kind,item_id):
             if time_limit_error:
                 raise ValueError(time_limit_error)
         if action == 'draft':
+            qid=str(payload.get('questionId',''))
+            if (kind=='test' and qid not in {str(pk) for pk in item.questions.values_list('pk',flat=True)}) or (kind=='daily_task' and qid!=str(item.pk)):
+                raise ValueError('The draft does not belong to this assessment question.')
             if payload.get('inputMethod') != 'typed':
                 raise ValueError('Assessment answers must be typed in the sandbox.')
             with transaction.atomic():
@@ -441,6 +452,8 @@ def assessment_action(request,kind,item_id):
                 drafts[state['questionId']] = state['editorSQL']
                 state['drafts'] = drafts
                 ProjectExecution.objects.filter(pk=run.pk).update(workspace_state=state)
+            from .assessment_guard import capture_progress
+            capture_progress(item,kind,request.user)
             return JsonResponse({'saved':True})
         if action == 'save_progress':
             if kind != 'test':
@@ -465,6 +478,8 @@ def assessment_action(request,kind,item_id):
                     state['editorSQL'] = sql
                 run.workspace_state = state
                 run.save(update_fields=['workspace_state', 'updated_at'])
+            from .assessment_guard import capture_progress
+            capture_progress(item,kind,request.user)
             return JsonResponse({'saved': True, 'message': 'Test progress saved. It has not been submitted.'})
         if action == 'run':
             if payload.get('inputMethod') != 'typed':
@@ -566,10 +581,15 @@ def assessment_action(request,kind,item_id):
             with transaction.atomic():
                 run = ProjectExecution.objects.select_for_update().get(pk=run.pk)
                 save_answer(request,item,run,payload.get('questionId'),payload.get('index'),payload.get('sql', ''))
+            from .assessment_guard import capture_progress
+            capture_progress(item,kind,request.user)
             return JsonResponse({'message':'Executed answer saved.'})
         if action == 'submit':
             request._sandbox_payload = payload
-            return JsonResponse(submit_assessment(request,item,run))
+            result=submit_assessment(request,item,run)
+            from .assessment_guard import confirm_existing
+            confirm_existing(item,kind,request.user,guard_id=protected_guard.pk if protected_guard else None)
+            return JsonResponse(result)
         raise ValueError('Unknown sandbox action.')
     except PermissionError as exc:
         return JsonResponse({'error':str(exc)},status=403)

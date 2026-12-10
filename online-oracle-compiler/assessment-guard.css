@@ -1,0 +1,10 @@
+.assessment-guard-dialog{width:min(540px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;padding:24px;border:1px solid var(--border,var(--line));border-radius:14px;background:var(--surface,var(--paper));color:var(--text,var(--ink));font:14px/1.6 system-ui;scrollbar-color:var(--muted) var(--surface)}
+.assessment-guard-dialog::backdrop{background:color-mix(in srgb,var(--surface-2,var(--canvas)) 78%,transparent)}
+.assessment-guard-dialog h2{margin:0 0 12px;font-size:20px;color:var(--text,var(--ink))}
+.assessment-guard-dialog p{margin:10px 0;color:var(--text,var(--ink))}
+.assessment-guard-dialog .assessment-guard-count{padding:9px 12px;border-left:3px solid var(--accent-strong);background:var(--surface-2);color:var(--text)}
+.assessment-guard-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.assessment-guard-dialog .assessment-guard-action{width:auto;margin:0;padding:10px 15px;border:1px solid var(--accent-strong);border-radius:8px;background:var(--accent-strong);color:var(--on-accent);font:600 13px/1.5 system-ui;cursor:pointer}
+.assessment-guard-dialog .assessment-guard-action:is(:hover,:focus-visible){background:var(--accent-soft);color:var(--text);outline:2px solid var(--accent-strong);outline-offset:3px}
+.assessment-guard-dialog .assessment-guard-action:disabled{background:var(--surface-2);color:var(--muted);border-color:var(--border);cursor:wait}
+.assessment-guard-dialog [hidden]{display:none!important}

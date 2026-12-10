@@ -31,6 +31,13 @@ class LabSelect(forms.Select):
 
 
 class MappingForm(ScheduleForm):
+    paste_policy_present = forms.CharField(required=False, initial="1", widget=forms.HiddenInput())
+    restrict_paste = forms.BooleanField(required=False, initial=True, label="Restrict paste in student assessment")
+
+    def clean_restrict_paste(self):
+        if "restrict_paste" not in self.data and self.data.get("paste_policy_present")!="1": return True
+        return self.cleaned_data["restrict_paste"]
+
     class_sections = forms.ModelMultipleChoiceField(queryset=ClassSection.objects.none(), label="Classes", widget=forms.SelectMultiple(attrs={"size": 5}))
     lab = forms.ModelChoiceField(queryset=CompilerLab.objects.none(), required=False, label="Lab (optional)", empty_label="Whole selected classes", widget=LabSelect)
     published = forms.BooleanField(required=False, label="Publish this mapping for students")
@@ -39,7 +46,7 @@ class MappingForm(ScheduleForm):
     closes = forms.TimeField(required=False, label="Daily closing time", widget=forms.TimeInput(attrs={"type": "time"}))
     weekdays = forms.MultipleChoiceField(required=False, choices=list(enumerate(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])), widget=forms.CheckboxSelectMultiple)
     allow_unexecuted_statements = forms.BooleanField(required=False, initial=True, label="Allow students to save/submit unexecuted statements")
-    field_order = ("class_sections", "lab", "start_at", "due_at", "late_until", "late_policy", "duration_minutes", "frequency", "opens", "closes", "weekdays", "allow_unexecuted_statements", "published")
+    field_order = ("class_sections", "lab", "start_at", "due_at", "late_until", "late_policy", "duration_minutes", "frequency", "opens", "closes", "weekdays", "allow_unexecuted_statements", "restrict_paste", "paste_policy_present", "published")
 
     def __init__(self, *args, user, kind, **kwargs):
         super().__init__(*args, **kwargs)
@@ -126,6 +133,7 @@ def library_context(request, kind):
         entry.total_marks = sum((Decimal(str(question.get("marks", question.get("max_score", 1)) or 1)) for question in questions), Decimal("0"))
         entry.mapping_form = MappingForm(user=request.user, kind=kind, auto_id=f"map-{entry.pk}-%s", initial={
             "allow_unexecuted_statements": entry.payload.get("allow_unexecuted_statements", True),
+            "restrict_paste": entry.payload.get("restrict_paste", True),
             "duration_minutes": entry.payload.get("duration_minutes", 60 if kind == "test" else None),
         })
         entry.preview_questions = [{**question, "prompt": question.get("prompt") or question.get("instructions", ""), "marks": question.get("marks", question.get("max_score", 1))} for question in questions]
@@ -154,7 +162,7 @@ def create_mappings(entry, data, user):
         if existing.exists():
             raise ValueError("A selected class/lab is already mapped. Manage its existing mapping below.")
         for section in classes:
-            common = dict(assessment=entry, class_section=section, lab=lab, created_by=user, title=entry.title, published=data.get("published", False), allow_unexecuted_statements=data.get("allow_unexecuted_statements", True))
+            common = dict(assessment=entry, class_section=section, lab=lab, created_by=user, title=entry.title, published=data.get("published", False), allow_unexecuted_statements=data.get("allow_unexecuted_statements", True), restrict_paste=data.get("restrict_paste", True))
             payload = entry.payload
             if entry.kind == "daily":
                 questions = payload.get("questions") or [payload]

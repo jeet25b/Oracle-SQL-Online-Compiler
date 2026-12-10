@@ -259,6 +259,7 @@
   });
   new MutationObserver((records) => {
     for (const record of records) {
+      if (record.target.closest?.('.native-ide .xterm, .native-ide .monaco-editor')) continue;
       if (record.type === 'childList') record.addedNodes.forEach((node) => {
         if (node instanceof Element) scan(node);
       });

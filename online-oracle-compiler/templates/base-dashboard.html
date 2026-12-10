@@ -1,18 +1,21 @@
+{% load i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+{% get_current_language_bidi as LANGUAGE_BIDI %}
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="{{ LANGUAGE_CODE }}" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr' }}" data-theme="dark">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fa">
   <title>{% block page_title %}Dashboard{% endblock %} · Online Oracle Compiler</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/portal/assets/styles.css?v=20261114-portal-medium-weight"><link rel="stylesheet" href="/portal/assets/dashboard.css?v=20261114-portal-medium-weight"><link rel="stylesheet" href="/portal/assets/palette.css"><link rel="stylesheet" href="/portal/assets/theme.css?v=20261114-portal-medium-weight"><link rel="stylesheet" href="/portal/assets/portal-3d.css?v=20261031-professional-3"><link rel="stylesheet" href="/portal/assets/theme-controls.css?v=20261114-portal-medium-weight">
-  <script src="/portal/assets/dashboard.js?v=20261031-professional-3" defer></script><script src="/portal/assets/palette.js" defer></script><script src="/portal/assets/theme.js?v=20261031-task-workflow" defer></script><script src="/portal/assets/theme-controls.js?v=20261031-professional-3" defer></script><script src="/portal/assets/search-suggestions.js?v=20261112-searchable-multi-class" defer></script><script src="/portal/assets/notifications.js?v=20261112-classwork" defer></script>
-  <script src="/portal/assets/contact-verification.js?v=20261019-1" defer></script>
-  <link rel="stylesheet" href="/portal/assets/setup-guide.css?v=20261030-no-overlap">
-  <script src="/portal/assets/setup-guide.js?v=20261114-student-help-shortcut" defer></script>
-  <link rel="stylesheet" href="/portal/assets/workspace-ui.css?v=20261114-action-message-focus">
-  <script src="/portal/assets/workspace-ui.js?v=20261114-action-message-focus" defer></script>
+  <link rel="stylesheet" href="{% asset_url 'styles.css' %}"><link rel="stylesheet" href="{% asset_url 'dashboard.css' %}"><link rel="stylesheet" href="{% asset_url 'palette.css' %}"><link rel="stylesheet" href="{% asset_url 'theme.css' %}"><link rel="stylesheet" href="{% asset_url 'portal-3d.css' %}"><link rel="stylesheet" href="{% asset_url 'theme-controls.css' %}">
+  <script src="{% asset_url 'dashboard.js' %}" defer></script><script src="{% asset_url 'palette.js' %}" defer></script><script src="{% asset_url 'theme.js' %}" defer></script><script src="{% asset_url 'theme-controls.js' %}" defer></script><script src="{% asset_url 'search-suggestions.js' %}" defer></script><script src="{% asset_url 'notifications.js' %}" defer></script>
+  <script src="{% asset_url 'contact-verification.js' %}" defer></script>
+  <link rel="stylesheet" href="{% asset_url 'setup-guide.css' %}">
+  <script src="{% asset_url 'setup-guide.js' %}" defer></script>
+  <link rel="stylesheet" href="{% asset_url 'workspace-ui.css' %}">
+  <script src="{% asset_url 'workspace-ui.js' %}" defer></script>
 
 <style>
   .sidebar-user-card {
@@ -235,32 +238,32 @@
 {% include "contact-verification-options.html" %}
         <p class="profile-form-note">If email or mobile verification is enabled, changing that contact detail requires a new OTP before it is updated.</p>
         <p class="form-status" data-profile-status role="status" aria-live="polite" hidden></p>
-        <div class="profile-form-actions"><button class="register-cancel" type="button" data-cancel-profile-edit>Cancel</button><button class="submit-button" type="submit">Save profile</button></div>
+        <div class="profile-form-actions"><button class="register-cancel" type="button" data-cancel-profile-edit>{% translate "Cancel" %}</button><button class="submit-button" type="submit">Save profile</button></div>
       </form>
       <form class="profile-verification" data-profile-verification-form hidden>
         <p class="profile-form-note" data-profile-verification-message></p>
         <label class="field-label" data-email-otp-field hidden>Email verification code<div class="input-wrap"><input name="emailOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" disabled></div></label>
         <label class="field-label" data-mobile-otp-field hidden>WhatsApp verification code<div class="input-wrap"><input name="mobileOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" disabled></div></label>
         <p class="form-status" data-profile-verification-status role="status" aria-live="polite" hidden></p>
-        <div class="profile-form-actions"><button class="register-cancel" type="button" data-cancel-profile-edit>Cancel</button><button class="submit-button" type="submit">Verify and save</button></div>
+        <div class="profile-form-actions"><button class="register-cancel" type="button" data-cancel-profile-edit>{% translate "Cancel" %}</button><button class="submit-button" type="submit">{% translate "Verify and save" %}</button></div>
       </form>
     </section>
   </dialog>
   <dialog class="help-dialog" id="dashboardHelpDialog" aria-labelledby="dashboardHelpTitle">
-    <div class="dialog-heading"><div><p class="eyebrow small-eyebrow">QUICK REFERENCE</p><h2 id="dashboardHelpTitle">Keyboard help</h2></div><button class="close-button" type="button" data-close-shortcuts aria-label="Close keyboard help">×</button></div>
+    <div class="dialog-heading"><div><p class="eyebrow small-eyebrow">QUICK REFERENCE</p><h2 id="dashboardHelpTitle">{% translate "Keyboard help" %}</h2></div><button class="close-button" type="button" data-close-shortcuts aria-label="Close keyboard help">×</button></div>
     <div class="shortcut-list"><div><span>Open keyboard help</span><kbd>?</kbd></div><div><span>Close this dialog</span><kbd>Esc</kbd></div><div><span>Move between controls</span><kbd>Tab</kbd></div></div>
     <p class="dialog-note">Use these shortcuts anywhere in your dashboard.</p>
   </dialog>
   <dialog class="help-dialog password-dialog" id="passwordDialog" aria-labelledby="passwordTitle">
-    <div class="dialog-heading"><div><p class="eyebrow small-eyebrow">SECURITY</p><h2 id="passwordTitle">Reset password</h2></div><button class="close-button" type="button" data-close-password aria-label="Close password form">×</button></div>
+    <div class="dialog-heading"><div><p class="eyebrow small-eyebrow">SECURITY</p><h2 id="passwordTitle">{% translate "Reset password" %}</h2></div><button class="close-button" type="button" data-close-password aria-label="Close password form">×</button></div>
     <form class="profile-form" data-password-form>
       <div class="password-form-fields">
-        <label class="field-label">Current password<div class="input-wrap"><input name="currentPassword" type="password" autocomplete="current-password" required></div></label>
-        <label class="field-label">New password<div class="input-wrap"><input name="newPassword" type="password" autocomplete="new-password" required></div></label>
-        <label class="field-label">Confirm new password<div class="input-wrap"><input name="confirmPassword" type="password" autocomplete="new-password" required></div></label>
+        <label class="field-label">{% translate "Current password" %}<div class="input-wrap"><input name="currentPassword" type="password" autocomplete="current-password" required></div></label>
+        <label class="field-label">{% translate "New password" %}<div class="input-wrap"><input name="newPassword" type="password" autocomplete="new-password" required></div></label>
+        <label class="field-label">{% translate "Confirm new password" %}<div class="input-wrap"><input name="confirmPassword" type="password" autocomplete="new-password" required></div></label>
       </div>
       <p class="form-status" data-password-status role="status" aria-live="polite" hidden></p>
-      <div class="profile-form-actions"><button class="register-cancel" type="button" data-close-password>Cancel</button><button class="submit-button" type="submit">Update password</button></div>
+      <div class="profile-form-actions"><button class="register-cancel" type="button" data-close-password>{% translate "Cancel" %}</button><button class="submit-button" type="submit">{% translate "Update password" %}</button></div>
     </form>
   </dialog>
 </body>

@@ -455,6 +455,7 @@ class AssessmentDefinition(models.Model):
 
 
 class Assignment(models.Model):
+    restrict_paste = models.BooleanField(default=True, db_default=True, help_text="Restrict student paste and drag/drop during this assessment.")
     assessment = models.ForeignKey(AssessmentDefinition, null=True, blank=True, on_delete=models.PROTECT, related_name="daily_mappings")
 
     lab = models.ForeignKey(CompilerLab, null=True, blank=True, on_delete=models.PROTECT, related_name="daily_tasks")
@@ -504,6 +505,7 @@ class SQLQuestion(models.Model):
     is_active = models.BooleanField(default=True)
 
 class SQLTest(models.Model):
+    restrict_paste = models.BooleanField(default=True, db_default=True, help_text="Restrict student paste and drag/drop during this assessment.")
     assessment = models.ForeignKey(AssessmentDefinition, null=True, blank=True, on_delete=models.PROTECT, related_name="test_mappings")
 
     class ScheduleFrequency(models.TextChoices):
@@ -755,6 +757,8 @@ class Announcement(models.Model):
 
 class SharedCompilerCode(models.Model):
     class EditorKind(models.TextChoices):
+        C = "C", "C"
+        CPP = "CPP", "C++"
         SQLCL = "sqlplus", "SQLCL"
         WORKSHEET = "worksheet", "SQL WorkSheet"
 
@@ -983,6 +987,8 @@ class CompilerOption(models.Model):
         MYSQL = "MYSQL", "MySQL"
         POSTGRESQL = "POSTGRESQL", "PostgreSQL"
         PLSQL = "PLSQL", "PL/SQL"
+        C = "C", "C compiler"
+        CPP = "CPP", "C++ compiler"
         CUSTOM = "CUSTOM", "Custom compiler"
 
     name = models.CharField(max_length=60)
@@ -1002,7 +1008,9 @@ class CompilerOption(models.Model):
 
     @property
     def execution_ready(self):
-        # The current execution API uses the Oracle driver. PL/SQL runs on Oracle.
+        if self.engine in {self.Engine.C, self.Engine.CPP}:
+            from .native_compiler import runner_status
+            return bool(runner_status()['ready'])
         return self.engine in {self.Engine.ORACLE, self.Engine.PLSQL}
 
     def __str__(self):
@@ -1328,3 +1336,86 @@ class ProjectLabSubmission(models.Model):
     document = models.FileField(storage=project_submission_storage, max_length=255)
     code = models.FileField(storage=project_submission_storage, max_length=255)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class NativeEditorShare(models.Model):
+    student = models.ForeignKey(PortalUser, on_delete=models.CASCADE)
+    language = models.CharField(max_length=3, choices=[('C','C'),('CPP','C++')])
+    mode = models.CharField(max_length=8, default='private', choices=[('private','Private'),('view','Teacher view'),('edit','Teacher edit')])
+    source = models.TextField(blank=True)
+    revision = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['student','language'],name='native_share_student_language')]
+
+
+class NativeRunHistory(models.Model):
+    duration_ms = models.PositiveIntegerField(default=0)
+    mode = models.CharField(max_length=8, default="run")
+    user = models.ForeignKey(PortalUser, on_delete=models.CASCADE)
+    language = models.CharField(max_length=3)
+    target = models.CharField(max_length=8)
+    status = models.CharField(max_length=32)
+    snapshot = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['user', '-created_at'], name='native_history_user_date')]
+
+
+class NativeExecutionAudit(models.Model):
+    user = models.ForeignKey(PortalUser, on_delete=models.CASCADE)
+    language = models.CharField(max_length=3)
+    kind = models.CharField(max_length=12)
+    status = models.CharField(max_length=40, default='accepted')
+    duration_ms = models.PositiveIntegerField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['user', '-created_at'], name='native_audit_user_date')]
+
+
+class NativeProgrammingAssignment(models.Model):
+    sanitizer = models.BooleanField(default=False)
+    item = models.OneToOneField(ClassworkItem, on_delete=models.CASCADE, related_name='native_programming')
+    language = models.CharField(max_length=3)
+    standard = models.CharField(max_length=8)
+    comparison = models.CharField(max_length=8, default='exact')
+    tests = models.JSONField(default=list)
+
+
+class NativeProgrammingAttempt(models.Model):
+    assignment = models.ForeignKey(NativeProgrammingAssignment, on_delete=models.CASCADE)
+    student = models.ForeignKey(PortalUser, on_delete=models.PROTECT)
+    files = models.JSONField(default=list)
+    entry_path = models.CharField(max_length=120)
+    result = models.JSONField(default=dict)
+    score = models.DecimalField(max_digits=7, decimal_places=2, null=True)
+    status = models.CharField(max_length=20, default='grading')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AssessmentGuardState(models.Model):
+    """Durable policy, audit events, and eligible progress for one assessment attempt."""
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='assessment_guards')
+    kind = models.CharField(max_length=16)
+    activity_id = models.PositiveBigIntegerField()
+    attempt_key = models.CharField(max_length=64)
+    deadline = models.DateTimeField(null=True, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    locked_at = models.DateTimeField(null=True, blank=True)
+    max_violations = models.PositiveSmallIntegerField(default=3)
+    violation_count = models.PositiveIntegerField(default=0)
+    events = models.JSONField(default=list, blank=True)
+    answers = models.JSONField(default=dict, blank=True)
+    pending_reason = models.CharField(max_length=32, blank=True)
+    submission_reason = models.CharField(max_length=32, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    result = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['student','kind','activity_id','attempt_key'], name='assessment_guard_attempt')]
+        indexes = [models.Index(fields=['submitted_at','deadline'], name='assessment_guard_expiry')]

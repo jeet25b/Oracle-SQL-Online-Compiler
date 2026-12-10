@@ -49,7 +49,7 @@
         const answers = records.filter(record => record.expected_sql?.trim()).length;
         if (status) status.textContent = `${records.length} questions and ${answers} reference SQL answers extracted. Each question starts with ${form.querySelector('[name="default_question_marks"]')?.value || '1'} mark(s); adjust marks per question below before saving.`;
       } catch (error) {
-        if (error.name === 'AbortError') return;
+        if (current.signal.aborted || error.name === 'AbortError') return;
         if (status) status.textContent = error.message || 'Could not read that question file.';
         input.value = ''; input.dispatchEvent(new Event('change', {bubbles:true}));
       } finally {

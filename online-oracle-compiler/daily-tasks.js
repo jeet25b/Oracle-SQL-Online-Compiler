@@ -122,6 +122,7 @@
       answer.focus();
     };
     const explainPasteRule = event => {
+      if(root.dataset.restrictPaste==='false')return;
       event.preventDefault();
       status.textContent = 'Pasting is limited to successfully executed SQL. Use the successful SQL history picker to add a statement.';
     };
@@ -172,7 +173,9 @@
         more.hidden = !data.hasMore;
         status.textContent = list.childElementCount ? 'Choose a statement to fill your answer.' : 'No matching successful statements. Try another search or type your answer below.';
       } catch (error) {
-        if (error.name !== 'AbortError') status.textContent = error.message || 'Could not load history. Try again.';
+        // Browsers and fetch polyfills do not all report an aborted signal as
+        // an AbortError. A superseded search is expected; only show real errors.
+        if (!active.signal.aborted && error.name !== 'AbortError') status.textContent = error.message || 'Could not load history. Try again.';
       } finally {
         if (controller === active) latest.disabled = more.disabled = false;
       }

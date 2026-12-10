@@ -110,7 +110,8 @@
       return;
     }
     debounceTimer = window.setTimeout(async () => {
-      requestController = new AbortController();
+      const active = new AbortController();
+      requestController = active;
       const params = new URLSearchParams({ class: form.dataset.classId || "", q: query });
       list.replaceChildren();
       const loading = document.createElement("p");
@@ -123,13 +124,13 @@
         const response = await fetch(`/portal/classes/students/search/?${params}`, {
           credentials: "same-origin",
           headers: { Accept: "application/json" },
-          signal: requestController.signal,
+          signal: active.signal,
         });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "Student search failed.");
         if (search.value.trim() === query) showStudents(payload.students || []);
       } catch (error) {
-        if (error.name === "AbortError") return;
+        if (active.signal.aborted || error.name === "AbortError") return;
         list.replaceChildren();
         const message = document.createElement("p");
         message.className = "roster-empty roster-error";

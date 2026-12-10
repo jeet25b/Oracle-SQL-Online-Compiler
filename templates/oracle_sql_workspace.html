@@ -13,26 +13,26 @@
   <link rel="stylesheet" href="/portal/assets/palette.css">
   <link rel="stylesheet" href="/portal/assets/portal-3d.css?v=20261031-professional-3">
   <link rel="stylesheet" href="/portal/assets/theme.css?v=20261114-portal-medium-weight">
-  <link rel="stylesheet" href="/global-controls.css?v=20261119-yellow-warnings">
+  <link rel="stylesheet" href="/global-controls.css?v=20261123-trigger-errors">
   <link rel="stylesheet" href="/portal/assets/oracle-sql-ide.css?v=20261024-terminal-text-color">
   <link rel="stylesheet" href="/portal/assets/oracle-sql-ide-extra.css?v=20261114-terminal-disconnect">
-  <link rel="stylesheet" href="/portal/assets/oracle-sql-ide-layout.css?v=20261116-fullscreen-connection-indicator-3">
+  <link rel="stylesheet" href="/portal/assets/oracle-sql-ide-layout.css?v=20261123-vivid-terminal-2">
   <link rel="stylesheet" href="/portal/assets/theme-controls.css?v=20261114-portal-medium-weight">
   <link rel="stylesheet" href="/portal/assets/compiler-icon-controls.css?v=20261018">
   <script src="/portal/assets/palette.js" defer></script>
   <script src="/portal/assets/theme.js?v=20261114-header-groups" defer></script>
   <script src="/portal/assets/theme-controls.js?v=20261031-professional-3" defer></script>
   <script src="/portal/assets/search-suggestions.js?v=20261112-searchable-dropdowns" defer></script>
-  <script src="/global-controls.js?v=20261119-yellow-warnings" defer></script>
-  <script src="/portal/assets/editor-assist.js?v=20261026-debounced-completion" defer></script>
-  <script src="/portal/assets/workspace-core.js?v=20261019-comment-prompts" defer></script>
+  <script src="/global-controls.js?v=20261210-idle-editors" defer></script>
+  <script src="/portal/assets/editor-assist.js?v=20261123-if-indentation" defer></script>
+  <script src="/portal/assets/workspace-core.js?v=20261123-vertical-tab-lines" defer></script>
   <link rel="stylesheet" href="/portal/assets/workspace-ui.css?v=20261114-portal-medium-weight">
   <script src="/portal/assets/workspace-session-ui.js?v=20261031-professional-3" defer></script>
   <script src="/portal/assets/workspace-daily-task.js?v=20261101-typing-sandbox" defer></script>
   <script src="/portal/assets/workspace-ui.js?v=20261114-action-message-focus" defer></script>
   <link rel="stylesheet" href="/portal/assets/history-sql.css?v=20261110-history-renderer">
-  <script src="/portal/assets/history-sql.js?v=20261110-history-renderer" defer></script>
-  <script src="/portal/assets/oracle-sql-ide.js?v=20261119-yellow-warnings" defer></script>
+  <script src="/portal/assets/history-sql.js?v=20261123-trigger-errors" defer></script>
+  <script src="/portal/assets/oracle-sql-ide.js?v=20261123-formatted-terminal-echo" defer></script>
   <link rel="stylesheet" href="/portal/assets/setup-guide.css?v=20261030-no-overlap">
   <script src="/portal/assets/setup-guide.js?v=20261114-first-visit" defer></script>
 
@@ -178,7 +178,7 @@
     background: #070c18;
     padding: 16px;
     color: #e2e8f0;
-    font-family: 'DM Mono', 'Cascadia Code', Consolas, monospace;
+    font-family: Hack, 'Cascadia Code', Consolas, monospace;
     font-size: 13px;
     line-height: 1.65;
     min-height: 280px;
@@ -208,7 +208,7 @@
     border-radius: 6px;
     background: color-mix(in srgb, var(--ide-accent, #6366f1) 20%, var(--ide-panel));
     color: var(--ide-accent, #818cf8);
-    font-family: 'DM Mono', Consolas, monospace;
+    font-family: Hack, Consolas, monospace;
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.5px;
@@ -240,7 +240,7 @@
     border: none;
     outline: none;
     color: var(--ide-text);
-    font-family: 'DM Mono', Consolas, monospace;
+    font-family: Hack, Consolas, monospace;
     font-size: 13px;
     width: 100%;
     resize: none;
@@ -386,7 +386,7 @@
     background: #111a2e;
     color: #94a3b8;
     font-size: 11px;
-    font-family: 'DM Mono', Consolas, monospace;
+    font-family: Hack, Consolas, monospace;
     border: 1px solid #1e293b;
   }
 
@@ -451,7 +451,7 @@
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-family: 'DM Mono', Consolas, monospace;
+    font-family: Hack, Consolas, monospace;
     font-size: 12px;
   }
   .result-body th {
@@ -633,7 +633,7 @@
 
 
             <div id="terminalOutput" class="terminal-output" role="log" aria-live="polite"></div>
-            <div class="terminal-prompt"><label for="terminalInput">SQL&gt;</label><div class="terminal-input-wrap"><pre id="terminalInputHighlight" aria-hidden="true"></pre><textarea id="terminalInput" rows="1" spellcheck="false" placeholder="Press Enter to run SQLCL command / complete SQL statement · Tab to move focus" aria-label="SQLCL command"></textarea></div><button class="run-button terminal-run-btn" id="terminalRun" type="button" aria-label="Run command"><span class="run-btn-icon">▶</span> <span class="run-btn-text">Execute</span> <kbd class="run-btn-kbd">↵</kbd></button><div class="sqlplus-starter-menu" id="sqlplusStarterMenu" hidden><strong>SQL starters</strong><button type="button" data-sqlplus-starter="CREATE TABLE ">CREATE TABLE</button><button type="button" data-sqlplus-starter="DESCRIBE ">DESCRIBE</button><button type="button" data-sqlplus-starter="INSERT INTO ">INSERT INTO</button><button type="button" data-sqlplus-starter="SELECT * FROM ">SELECT * FROM</button><button type="button" data-sqlplus-starter="UPDATE ">UPDATE</button><button type="button" data-sqlplus-starter="DELETE FROM ">DELETE FROM</button><button type="button" data-sqlplus-starter="COMMIT;">COMMIT</button><button type="button" data-sqlplus-starter="ROLLBACK;">ROLLBACK</button></div></div>
+            <div class="terminal-prompt"><label for="terminalInput">SQL&gt;</label><div class="terminal-input-wrap"><pre id="terminalInputHighlight" aria-hidden="true"></pre><textarea id="terminalInput" rows="1" spellcheck="false" placeholder="Press Enter to run SQLCL command / complete SQL statement · Tab to indent · Alt+Enter to move focus" aria-label="SQLCL command"></textarea></div><button class="run-button terminal-run-btn" id="terminalRun" type="button" aria-label="Run command"><span class="run-btn-icon">▶</span> <span class="run-btn-text">Execute</span> <kbd class="run-btn-kbd">↵</kbd></button><div class="sqlplus-starter-menu" id="sqlplusStarterMenu" hidden><strong>SQL starters</strong><button type="button" data-sqlplus-starter="CREATE TABLE ">CREATE TABLE</button><button type="button" data-sqlplus-starter="DESCRIBE ">DESCRIBE</button><button type="button" data-sqlplus-starter="INSERT INTO ">INSERT INTO</button><button type="button" data-sqlplus-starter="SELECT * FROM ">SELECT * FROM</button><button type="button" data-sqlplus-starter="UPDATE ">UPDATE</button><button type="button" data-sqlplus-starter="DELETE FROM ">DELETE FROM</button><button type="button" data-sqlplus-starter="COMMIT;">COMMIT</button><button type="button" data-sqlplus-starter="ROLLBACK;">ROLLBACK</button></div></div>
             <input id="sqlplusFileInput" type="file" accept=".sql,.txt,text/plain" hidden>
             {% if is_student %}<div data-remote-sync-indicator hidden role="status" class="share-status" style="padding:6px 16px;color:var(--muted);font-size:11px"></div>{% endif %}<p id="terminalPasteNotice" class="terminal-paste-notice" role="status" aria-live="polite" hidden></p><div class="terminal-foot"><span>Enter: new line · Complete statement: execute · Alt+Up/Down: previous/next statement</span><span class="compiler-monitor-notice">Pastes and compiler tab/window focus changes are logged for teacher activity reports.</span><span class="navigator-connection" id="terminalConnectionStatus" style="min-height:20px;margin:0 0 2px;padding:0 2px;border:0;border-radius:0;background:transparent;font-size:10px;gap:6px"><i class="status-led" id="terminalLed"></i><span id="terminalStatus">Awaiting connection</span></span></div>
             <script>document.getElementById('databaseNavigator')?.prepend(document.getElementById('terminalConnectionStatus'));</script>

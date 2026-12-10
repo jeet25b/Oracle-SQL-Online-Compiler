@@ -143,6 +143,7 @@
   scan(document.documentElement);
   new MutationObserver(records => {
     for (const record of records) {
+      if (record.target.parentElement?.closest('.native-ide .xterm, .native-ide .monaco-editor') || record.target.closest?.('.native-ide .xterm, .native-ide .monaco-editor')) continue;
       if (record.type === 'attributes') convert(record.target);
       else record.addedNodes.forEach(scan);
     }
@@ -202,7 +203,7 @@
 // Keep a horizontal scroll control at the visible bottom of long portal blocks.
 (() => {
   const root = document.querySelector('.dashboard-main, .ide-main');
-  if (!root) return;
+  if (!root || document.querySelector('.native-ide')) return;
   const entries = new Map();
   let frame = 0;
   const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };

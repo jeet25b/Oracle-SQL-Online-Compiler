@@ -727,7 +727,7 @@ html[data-theme] .oracle-ide-page :is(.terminal-command, #terminalInputHighlight
 /* Compiler readability: scoped to light mode to preserve the approved dark theme. */
 html[data-theme="light"] body.oracle-ide-page {
   --compiler-ui-font: "Segoe UI", Arial, sans-serif;
-  --compiler-code-font: Consolas, "Cascadia Code", monospace;
+  --compiler-code-font: Hack, Consolas, monospace;
   font-family: var(--compiler-ui-font);
 }
 html[data-theme="light"] .oracle-ide-page :is(button, select, input, .terminal-titlebar, .terminal-toolbar, .database-navigator, .terminal-foot) {
@@ -833,8 +833,8 @@ html[data-theme] body.oracle-ide-page .syntax-color-legend { font-weight: 600; }
 html[data-theme] body.oracle-ide-page .syntax-color-legend b { font-weight: 700; }
 html[data-theme] body.oracle-ide-page .syntax-color-legend .sql-identifier { color: var(--ide-text); }
 /* A more vivid blue for light surfaces, including the legend and both editors. */
-html[data-theme="light"] .terminal-frame { --sqlcl-keyword: #0066cc; }
-html[data-theme="light"] body.oracle-ide-page .code-editor .sql-keyword { color: #0066cc; }
+html[data-theme="light"] .terminal-frame { --sqlcl-keyword: #0000ff; }
+html[data-theme="light"] body.oracle-ide-page .code-editor .sql-keyword { color: #0000ff; }
 
 /* Connection presets stay on one accessible, horizontally scrolling row. */
 html[data-theme] .oracle-ide-page .connect-presets {
@@ -894,3 +894,39 @@ html[data-theme] body.oracle-ide-page .terminal-titlebar>.ide-fullscreen-connect
 .terminal-titlebar>.ide-fullscreen-connection-indicator[data-state="connecting"]{background:var(--ide-connecting-dot)}
 .terminal-titlebar>.ide-fullscreen-connection-indicator[hidden]{display:none!important}
 .terminal-titlebar>.ide-fullscreen-connection-indicator+.ide-fullscreen-connection{margin-left:0}
+
+/* Vivid SQL colors share tokens across worksheet, terminal and legend. */
+html[data-theme="light"] body.oracle-ide-page {
+  --oracle-syntax-keyword: #0000ff;
+  --oracle-syntax-identifier: #111111;
+  --oracle-syntax-string: #008000;
+  --oracle-syntax-number: #d35400;
+}
+html[data-theme="dark"] body.oracle-ide-page {
+  --oracle-syntax-keyword: #0000FF;
+  --oracle-syntax-identifier: #ffffff;
+  --oracle-syntax-string: #00ff66;
+  --oracle-syntax-number: #ff9900;
+}
+html[data-theme] body.oracle-ide-page :is(.code-editor .code-highlight, .terminal-output .terminal-command, #terminalInputHighlight, .history-syntax),
+html[data-theme] body.oracle-ide-page :is(.code-highlight, .terminal-command, #terminalInputHighlight, .syntax-color-legend, .history-syntax) .sql-identifier {
+  color: var(--oracle-syntax-identifier);
+}
+html[data-theme] body.oracle-ide-page :is(.code-highlight, .terminal-command, #terminalInputHighlight, .syntax-color-legend, .history-syntax) :is(.sql-string, .history-syntax-string) {
+  color: var(--oracle-syntax-string);
+}
+html[data-theme] body.oracle-ide-page :is(.code-highlight, .terminal-command, #terminalInputHighlight, .syntax-color-legend, .history-syntax) :is(.sql-number, .history-syntax-number) {
+  color: var(--oracle-syntax-number);
+}
+
+/* Apply the same vivid tokens to nested SQLCL command rows. */
+html[data-theme] body.oracle-ide-page :is(.code-highlight, .terminal-command, #terminalInputHighlight, .syntax-color-legend, .history-syntax) :is(.sql-keyword, .history-syntax-keyword) {
+  color: var(--oracle-syntax-keyword);
+}
+html[data-theme] body.oracle-ide-page #terminalOutput :is(.terminal-command, .terminal-command-line, .terminal-output-text:not(.error)) {
+  color: var(--oracle-syntax-identifier);
+}
+
+/* Keep Oracle code and terminal rows on the selected Hack-first font. */
+html[data-theme] body.oracle-ide-page { --compiler-code-font: Hack, Consolas, monospace; }
+html[data-theme] body.oracle-ide-page :is(.terminal-command, .terminal-table, .terminal-prompt label) { font-family: var(--compiler-terminal-font, var(--compiler-code-font)); }

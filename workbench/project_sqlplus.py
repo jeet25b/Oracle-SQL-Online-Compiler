@@ -298,6 +298,31 @@ class SQLPlusSession:
             raise SQLPlusError('Cannot verify the SQL buffer. Submit the SQL statement directly.')
         return '\n'.join(line for _, line in lines)
 
+    def _diagnostic_rows(self, query):
+        """Read in this SQL*Plus transaction without replacing its SQL buffer.
+
+        EXECUTE (unlike SELECT) leaves the SQL*Plus buffer unchanged. Only
+        generated SELECTs are passed here; literal INSERT expressions are never
+        evaluated. Restore substitution and output settings after every probe.
+        """
+        import json
+        marker = 'PORTAL_FK_' + uuid.uuid4().hex
+        setting = metadata_text(self._exchange('SHOW SERVEROUTPUT\n'))
+        enabled = bool(re.search(r'\bserveroutput\s+ON\b', setting, re.I))
+        _, define_character = self._expand('')
+        try:
+            self._exchange('SET DEFINE OFF\n' + ('' if enabled else 'SET SERVEROUTPUT ON\n'))
+            output = self._exchange(
+                "EXECUTE BEGIN FOR r IN (" + query + ") LOOP SYS.DBMS_OUTPUT.PUT_LINE('"
+                + marker + "' || r.payload || '" + marker + "'); END LOOP; END;\n"
+            )
+            output = html.unescape(output)
+            # SQL*Plus may wrap DBMS_OUTPUT at its current LINESIZE.
+            return [json.loads(''.join(value.splitlines())) for value in
+                    re.findall(re.escape(marker) + r'(.*?)' + re.escape(marker), output, re.S)]
+        finally:
+            self._exchange(('' if enabled else 'SET SERVEROUTPUT OFF\n') +
+                           (f'SET DEFINE {define_character}\n' if define_character else 'SET DEFINE OFF\n'))
     def execute(self, statement):
         self.last_statement = None
         self.last_table = None
@@ -344,6 +369,13 @@ class SQLPlusSession:
             self._exchange('SET MARKUP HTML OFF\nSET MARKUP CSV ON DELIMITER , QUOTE ON\nSET HEADING ON\nSET FEEDBACK OFF\n')
         try:
             output = self._exchange(source, allow_exit=exited, preserve_text=tabular)
+        except SQLPlusError as exc:
+            if 'ORA-02291:' in str(exc):
+                from .project_diagnostics import missing_parent_diagnostic
+                diagnostic = missing_parent_diagnostic(expanded, str(exc), self._diagnostic_rows)
+                if diagnostic != str(exc):
+                    raise SQLPlusError(diagnostic) from exc
+            raise
         finally:
             if restore and self.process.poll() is None:
                 self._exchange(restore)

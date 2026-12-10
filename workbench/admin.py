@@ -553,3 +553,14 @@ class StudentManagementAdmin(PortalUserAdmin):
         classes = Enrollment.objects.filter(student=obj, active=True).count()
         labs = LabEnrollment.objects.filter(student=obj, active=True).count()
         return f"{classes} class(es), {labs} lab(s)"
+
+
+from .models import AssessmentGuardState
+@admin.register(AssessmentGuardState)
+class AssessmentGuardAdmin(admin.ModelAdmin):
+    list_display = ('student','kind','activity_id','violation_count','submission_reason','submitted_at')
+    list_filter = ('kind','submission_reason','submitted_at')
+    search_fields = ('student__username',)
+    readonly_fields = tuple(field.name for field in AssessmentGuardState._meta.fields)
+    def has_add_permission(self,request): return False
+    def has_delete_permission(self,request,obj=None): return False

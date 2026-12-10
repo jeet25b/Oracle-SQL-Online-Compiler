@@ -1,0 +1,27 @@
+.native-file-checker{background:var(--surface);color:var(--text)}.native-file-checker label{display:block;margin:12px 0 5px}.native-file-checker :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:38px;padding:8px;border:1px solid var(--border);border-radius:5px;background:var(--surface-2);color:var(--text)}.native-file-checker input::placeholder{color:var(--muted)}.native-file-checker .nfc-checkbox{display:flex;align-items:center;gap:8px}.native-file-checker p{line-height:1.6;color:var(--muted)}.nfc-actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.nfc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.nfc-results{grid-template-columns:1fr 1fr}.native-file-checker pre{min-height:120px;max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);font:13px/1.6 Consolas,monospace}.native-file-checker h2{font-size:17px}.native-file-checker li{margin:7px 0;overflow-wrap:anywhere}.native-file-checker li button{margin-right:8px;border:1px solid var(--border);padding:5px 9px;background:var(--surface-2);color:var(--text);border-radius:4px;cursor:pointer}.native-file-checker button:hover,.native-file-checker button:focus-visible{background:var(--accent-soft);color:var(--text)}.native-file-checker button:disabled{opacity:.5;cursor:not-allowed}.native-file-checker :is(input,select,button,a):focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}.native-file-checker [data-selected=true]{border-left:3px solid var(--accent-strong);background:color-mix(in srgb,var(--accent-strong) 22%,var(--surface))}.native-file-checker [data-severity=error]{color:var(--status-error)}.native-file-checker [data-severity=warning]{color:var(--status-warning)}@media(max-width:760px){.nfc-grid{grid-template-columns:1fr}.native-file-checker{padding:14px}}
+
+/* Pair control surfaces and text in both themes, including native pickers. */
+.native-file-checker :is(select,button:not(.ui-primary-action),.ui-secondary-action){background:var(--surface-2)!important;color:var(--text)!important}
+.native-file-checker input[type=file]::file-selector-button{background:var(--surface-2)!important;color:var(--text)!important;border:1px solid var(--border);border-radius:5px;padding:8px 12px;cursor:pointer}
+.native-file-checker :is(button:not(.ui-primary-action),.ui-secondary-action):is(:hover,:focus-visible){background:var(--accent-soft)!important;color:var(--text)!important}
+.native-file-checker [data-selected=true],.native-file-checker [data-selected=true]:is(:hover,:focus-visible){background:color-mix(in srgb,var(--accent-strong) 22%,var(--surface))!important;color:var(--text)!important;border-left:3px solid var(--accent-strong)}
+
+.native-file-checker #nfcEntryHelp{font-size:13px}
+
+.native-file-checker .nfc-actions a[aria-current=page],
+.native-file-checker .nfc-actions a[aria-current=page]:is(:hover,:focus-visible){
+ background:color-mix(in srgb,var(--accent-strong) 28%,var(--surface))!important;
+ color:var(--text)!important;border-color:var(--accent-strong)!important;
+ box-shadow:inset 3px 0 0 var(--accent-strong);font-weight:700;
+}
+.native-file-checker .nfc-current-label{margin-left:8px;padding:2px 6px;border:1px solid var(--accent-strong);border-radius:4px;background:var(--surface);color:var(--text);font-size:11px}
+
+.native-file-checker textarea{width:100%;padding:10px;border:1px solid var(--border);border-radius:5px;background:var(--surface-2);color:var(--text);font:inherit}.native-file-checker textarea::placeholder{color:var(--muted)}.native-file-checker textarea:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
+
+.native-file-checker [hidden]{display:none!important}
+.native-file-checker fieldset{margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text)}
+.native-file-checker legend{padding:0 5px;color:var(--text)}
+
+.native-file-checker #nfcStatus{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.native-file-checker #nfcInputPanel{margin:12px 0;padding:14px;border:1px solid var(--border);border-left:3px solid var(--accent-strong);border-radius:6px;background:var(--surface);color:var(--text)}.native-file-checker #nfcLiveOutput{min-height:90px}.native-file-checker #nfcTerminalHeading{margin-top:0}

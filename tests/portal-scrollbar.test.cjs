@@ -26,7 +26,7 @@ for (const contained of [false, true, 'native-history']) test(`portal scrollbar 
   const body = element();
   const bars = [];
   const context = {
-    document: {body, querySelector: () => source, querySelectorAll: () => [source],
+    document: {body, querySelector: selector => selector === '.native-ide' ? null : source, querySelectorAll: () => [source],
       createElement: () => { const el = element(); bars.push(el); return el; },
       addEventListener: (name, fn) => { events[name] = fn; }},
     window: {addEventListener: (name, fn) => { events[name] = fn; }},

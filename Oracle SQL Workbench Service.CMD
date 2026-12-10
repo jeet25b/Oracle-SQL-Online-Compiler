@@ -13,6 +13,7 @@ echo ================================================
 echo          ORACLE SQL WORKBENCH SERVICE
 echo ================================================
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0Oracle SQL Workbench Service.PS1" -Action Status
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0Oracle SQL Workbench Service.PS1" -Action Website
 echo.
 echo [1] Restart Service only
 echo [2] Stop Service

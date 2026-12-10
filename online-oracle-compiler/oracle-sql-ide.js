@@ -1420,6 +1420,7 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
         throw new Error(data.error || 'SQL execution failed.');
       }
       if (!sqlplus) {
+        Object.assign(data, window.CompilerWorkspace.executionFeedback(statement, data));
         resultData = { ...data, sourceSql: statement };
         $('#resultRuntime').textContent = `${data.durationMs ?? Math.round(performance.now() - started)} ms${data.rows?.length ? ` · ${data.rows.length} rows` : ''}`;
         if (data.queryPlanTree) setResultTab('plan');
@@ -1551,19 +1552,22 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     entry._outputSnapshot = { sql, data, error };
     const csvButton = !error && createTerminalCsvButton(sql, data);
     if(existingEntry) {
-      // The command was already echoed before the request; append only its result.
-    } else if(data?.commentOnly){
+      // Refresh the echoed command using the same layout as the formatter.
+      entry.querySelectorAll('.terminal-command').forEach(command=>command.remove());
+    }
+    if(data?.commentOnly){
       // Each physical comment line has a decorative prompt, never a line number.
       for(const line of sql.split(/\r?\n/)){
         const command=document.createElement('pre');command.className='terminal-command';
         command.innerHTML=renderSyntaxHighlight(line || ' ');entry.append(command);
       }
     } else {
+      const displaySql = window.CompilerWorkspace.format(sql || ' ');
       const command = document.createElement('pre');
       command.className = 'terminal-command';
-      command.innerHTML = renderSyntaxHighlight(sql || ' ');
-      if (sql.includes('\n')) {
-        command.replaceChildren(...sql.split('\n').map((line, index) => {
+      command.innerHTML = renderSyntaxHighlight(displaySql);
+      if (displaySql.includes('\n')) {
+        command.replaceChildren(...displaySql.split('\n').map((line, index) => {
           const row = document.createElement('span');
           row.className = 'terminal-command-line';
           row.dataset.lineNumber = index ? String(index + 1) : '';
@@ -1571,7 +1575,7 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
           return row;
         }));
       }
-      entry.append(command);
+      entry.prepend(command);
     }
     if (data?.pending || data?.commentOnly) {
       // Comments advance the prompt without an Oracle execution/result block.
@@ -2241,8 +2245,21 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
     return `<!doctype html><meta charset="utf-8"><title>SQL export</title><style>@page{margin:18mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:14px ui-monospace,Consolas,monospace;background:#fff;color:#172033;padding:24px;white-space:pre-wrap}.sql{color:#172033}.sql-keyword{color:#0757c9}.sql-string{color:#16863d}.sql-number{color:#b35c00}.sql-comment{color:#6f7785}.output{color:#172033;border-top:1px solid #b9c2d0;margin-top:18px;padding-top:14px}.output-line{color:#172033}.error-line{color:#d11f3a;font-weight:700}</style><div class="sql">${sqlHtml}</div>${outputLines.length ? `<div class="output">${outputHtml}</div>` : ''}`;
   }
   function inlineSqlClipboardHtml(text) {
-    return `<div style="font-family:Consolas,'Courier New',monospace;font-size:11pt;white-space:pre-wrap;color:#172033">${renderSyntaxHighlight(String(text || '').replace(/\r\n?/g, '\n')).replace(/\n/g, '<br>').replace(/\t/g, '&nbsp;&nbsp;&nbsp;&nbsp;').replace(/  /g, '&nbsp; ').replace(/class="sql-keyword"/g, 'style="color:#0757c9"').replace(/class="sql-string"/g, 'style="color:#16863d"').replace(/class="sql-number"/g, 'style="color:#b35c00"').replace(/class="sql-comment"/g, 'style="color:#6f7785"')}</div>`;
+    const palette = window.OracleSyntaxPalette?.() || {keyword:'#0000ff',identifier:'#111111',string:'#008000',number:'#d35400',comment:'#52647d',background:'#ffffff'};
+    const holder = document.createElement('div');
+    holder.style.cssText = "font-family:Consolas,'Courier New',monospace;font-size:11pt;white-space:pre-wrap";
+    holder.style.color = palette.identifier;
+    holder.style.backgroundColor = palette.background;
+    holder.innerHTML = renderSyntaxHighlight(String(text || '').replace(/\r\n?/g, '\n'));
+    holder.querySelectorAll('[class]').forEach(node => {
+      for (const kind of ['keyword','identifier','string','number','comment']) {
+        if (node.classList.contains('sql-' + kind)) { node.style.color = palette[kind]; break; }
+      }
+      node.removeAttribute('class');
+    });
+    return holder.outerHTML.replace(/\n/g, '<br>').replace(/\t/g, '&nbsp;&nbsp;&nbsp;&nbsp;').replace(/  /g, '&nbsp; ');
   }
+
   async function writeRichSqlClipboard(text, html) {
     if (navigator.clipboard?.write && window.ClipboardItem) {
       await navigator.clipboard.write([new ClipboardItem({
@@ -3171,8 +3188,10 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
   function terminalInputIsComplete(text) {
     const source = text.trim();
     if (!source) return false;
+    const program = window.CompilerWorkspace.programComplete(source);
+    if (program !== null) return program;
     if (window.CompilerWorkspace.commentOnly(source)) return true;
-    const isPlsql = /^(?:DECLARE|BEGIN|CREATE\s+(?:OR\s+REPLACE\s+)?(?:EDITIONABLE\s+)?(?:PROCEDURE|FUNCTION|PACKAGE|TRIGGER|TYPE)\b)/i.test(source);
+    const isPlsql = /^(?:DECLARE|BEGIN|CREATE\s+(?:OR\s+REPLACE\s+)?(?:EDITIONABLE\s+)?(?:PROCEDURE|FUNCTION|PACKAGE|TRIGGER|TIGGER|TRIGER|TRIGGR|TYPE)\b)/i.test(source);
     if (isPlsql) {
       const slash = source.match(/(?:^|\n)\s*\/\s*(?:\n|$)/);
       if (!slash) return false;
@@ -3722,9 +3741,9 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
       rememberInternalCopy(text);
       if (navigator.clipboard?.write && window.ClipboardItem) {
         const clone = output.cloneNode(true);
-        clone.querySelectorAll('button,input,textarea').forEach(node => node.remove());
+        const originals = output.querySelectorAll('*');
         clone.querySelectorAll('*').forEach((node, index) => {
-          const original = output.querySelectorAll('*')[index];
+          const original = originals[index];
           const computed = getComputedStyle(original);
           node.style.color = computed.color;
           node.style.backgroundColor = computed.backgroundColor;
@@ -3733,7 +3752,10 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
           node.style.fontWeight = computed.fontWeight;
           node.style.whiteSpace = computed.whiteSpace;
         });
-        const html = `<div style="font-family:ui-monospace,Consolas,monospace;white-space:pre-wrap">${clone.innerHTML.replace(/\r\n?/g, '\n').replace(/\n/g, '<br>').replace(/\t/g, '&nbsp;&nbsp;&nbsp;&nbsp;')}</div>`;
+        clone.querySelectorAll('button,input,textarea').forEach(node => node.remove());
+        const palette = window.OracleSyntaxPalette?.();
+        const wrapper = palette ? `color:${palette.identifier};background:${palette.background};` : '';
+        const html = `<div style="${wrapper}font-family:ui-monospace,Consolas,monospace;white-space:pre-wrap">${clone.innerHTML.replace(/\r\n?/g, '\n').replace(/\n/g, '<br>').replace(/\t/g, '&nbsp;&nbsp;&nbsp;&nbsp;')}</div>`;
         await writeRichSqlClipboard(text, html);
       } else await writeRichSqlClipboard(text, inlineSqlClipboardHtml(text));
       showToast('Terminal copied with formatting.');
@@ -4030,7 +4052,7 @@ const compilerSourceLabel = source => ({'SQL*Plus': 'SQLCL', 'PL/SQL': 'SQL Work
         requestAnimationFrame(resizeTerminalInput);
       } else updateHighlight();
     }
-    try { if(localStorage.getItem(key+':hack-default')!=='1'){localStorage.setItem(key,'Hack');localStorage.setItem(key+':hack-default','1');} const saved=localStorage.getItem(key)||'Hack';select.value=allowed.has(saved)?saved:'Hack'; } catch {select.value='Hack';}
+    try { if(localStorage.getItem(key+':hack-default-v2')!=='1'){localStorage.setItem(key,'Hack');localStorage.setItem(key+':hack-default-v2','1');} const saved=localStorage.getItem(key)||'Hack';select.value=allowed.has(saved)?saved:'Hack'; } catch {select.value='Hack';}
     apply();
     select.addEventListener('change',()=>{apply();try{localStorage.setItem(key,select.value);}catch{}});
   }

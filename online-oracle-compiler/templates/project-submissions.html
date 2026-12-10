@@ -5,14 +5,12 @@
 {% if submission_form %}
 <section class="content-card">
   <h2>Submit project or lab files</h2>
-  {% if enrollment_number %}
-  <p>Roll number or enrollment number: {{ enrollment_number }}</p>
+  {% if enrollment_number %}<p>Roll number or enrollment number: {{ enrollment_number }}</p>{% endif %}
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {{ submission_form.as_p }}
     <button class="dashboard-help-button" type="submit">Upload both files</button>
   </form>
-  {% else %}<p>Ask your administrator to add your roll or enrollment number before uploading.</p>{% endif %}
 </section>
 {% endif %}
 <section class="content-card">

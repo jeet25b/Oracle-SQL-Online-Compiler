@@ -2,7 +2,7 @@
 (function (root) {
   const keywords = 'SELECT FROM WHERE INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE ALTER DROP BEGIN END DECLARE NULL COMMIT ROLLBACK JOIN LEFT RIGHT INNER OUTER CROSS FULL NATURAL ON GROUP BY ORDER HAVING DISTINCT AS AND OR NOT IN IS LIKE BETWEEN EXISTS UNION ALL PRIMARY KEY FOREIGN REFERENCES CONSTRAINT DEFAULT UNIQUE CHECK NUMBER VARCHAR2 CHAR DATE TIMESTAMP PROCEDURE FUNCTION PACKAGE TRIGGER RETURN EXCEPTION LOOP THEN ELSE ELSIF IF CASE WHEN WITH MERGE USING'.split(' ');
   // Recognition for presentation/completion, not an Oracle reserved-word validator.
-  for (const word of 'TRUNCATE RENAME VIEW INDEX SEQUENCE SYNONYM DATABASE CASCADE CONSTRAINTS ENABLE DISABLE NOVALIDATE MODIFY ADD COLUMN ANY SOME DUAL ASC DESC NULLS FIRST LAST OVER PARTITION INTERSECT MINUS SAVEPOINT GRANT REVOKE LOCK SHARE EXCLUSIVE VARCHAR VARCHAR2 INTEGER INT SMALLINT FLOAT CLOB BLOB RAW LONG ROWID BOOLEAN FOR WHILE EXIT CONTINUE CURSOR OPEN FETCH CLOSE PRAGMA RAISE TYPE RECORD ROWTYPE BODY TO'.split(' ')) if (!keywords.includes(word)) keywords.push(word);
+  for (const word of 'TRUNCATE RENAME VIEW INDEX SEQUENCE SYNONYM DATABASE CASCADE CONSTRAINTS ENABLE DISABLE NOVALIDATE MODIFY ADD COLUMN ANY SOME DUAL ASC DESC NULLS FIRST LAST OVER PARTITION INTERSECT MINUS SAVEPOINT GRANT REVOKE LOCK SHARE EXCLUSIVE VARCHAR VARCHAR2 INTEGER INT SMALLINT FLOAT CLOB BLOB RAW LONG ROWID BOOLEAN FOR WHILE EXIT CONTINUE CURSOR OPEN FETCH CLOSE PRAGMA RAISE TYPE RECORD ROWTYPE BODY TO BEFORE AFTER INSTEAD OF EACH ROW STATEMENT REFERENCING NEW OLD PARENT INSERTING UPDATING DELETING COMPOUND FOLLOWS PRECEDES CALL REVERSE OUT INOUT CONSTANT NOTFOUND FOUND ISOPEN ROWCOUNT BULK_ROWCOUNT BULK_EXCEPTIONS EXCEPTION_INIT ASSERTION DEFERRABLE INITIALLY DEFERRED IMMEDIATE NO ACTION CASCADED LOCAL OPTION READ ONLY SCROLL INSENSITIVE SENSITIVE ASENSITIVE HOLD WITHOUT CURRENT SQLSTATE SQLCODE SQLERRM FORALL INDICES VALIDATE'.split(' ')) if (!keywords.includes(word)) keywords.push(word);
   const builtins = 'INITCAP UPPER LOWER TRIM LTRIM RTRIM SUBSTR INSTR LENGTH NVL NVL2 COALESCE COUNT SUM AVG MIN MAX TO_CHAR TO_DATE TO_NUMBER SYSDATE SYSTIMESTAMP ABS ROUND TRUNC MOD CEIL FLOOR REPLACE CONCAT DECODE CAST EXTRACT ADD_MONTHS MONTHS_BETWEEN LAST_DAY NEXT_DAY ROW_NUMBER RANK DENSE_RANK LAG LEAD LISTAGG REGEXP_LIKE REGEXP_REPLACE REGEXP_SUBSTR BINARY_FLOAT BINARY_DOUBLE'.split(' ');
   function scan(text) {
     const tokens = [];
@@ -71,12 +71,18 @@
     function classify() {
       const code = statement.filter(t => t.kind !== 'comment');
       const aliases = new Set(), declarations = new Set(), objects = new Set();
+      const triggerIndex = code.findIndex(t => t.kind === 'word' && t.text.toUpperCase() === 'TRIGGER');
+      const triggerDefinition = triggerIndex >= 0 && code.slice(0, triggerIndex).some(t => t.kind === 'word' && t.text.toUpperCase() === 'CREATE');
+      const triggerBody = triggerDefinition ? code.findIndex((t, i) => i > triggerIndex && t.kind === 'word' && ['BEGIN', 'DECLARE', 'COMPOUND', 'CALL'].includes(t.text.toUpperCase())) : -1;
       let depth = 0;
       const fromDepths = new Set();
       for (let i = 0; i < code.length; i++) {
         const token = code[i], word = token.kind === 'word' ? token.text.toUpperCase() : '';
         if (token.text === '(') { depth++; continue; }
         if (token.text === ')') { fromDepths.delete(depth); depth = Math.max(0, depth - 1); continue; }
+        // UPDATE in a trigger event clause has no table alias. OF columns and
+        // the ON table must retain identifier styling, including unfinished headers.
+        if (word === 'UPDATE' && triggerDefinition && i > triggerIndex && (triggerBody < 0 || i < triggerBody)) continue;
         if (word === 'FROM') fromDepths.add(depth);
         if (['SELECT','WHERE','GROUP','HAVING','ORDER','UNION','INTERSECT','MINUS','CONNECT','START','MODEL','FETCH','OFFSET','RETURNING','SET','VALUES'].includes(word)) fromDepths.delete(depth);
         // Commas introduce another table only inside FROM at this nesting depth.
@@ -109,7 +115,29 @@
       if (t.kind === 'symbol' && t.text === ';') classify();
     }
     classify();
-    return tokens;
+    // Style the error code and message only in the error procedure's arguments.
+    const calls = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      if (t.kind === 'comment') continue;
+      if (t.text === '(') {
+        let previous = i - 1;
+        while (tokens[previous]?.kind === 'comment') previous--;
+        calls.push({error:tokens[previous]?.kind === 'word' && tokens[previous].text.toUpperCase() === 'RAISE_APPLICATION_ERROR',argument:0});
+      } else if (t.text === ')') calls.pop();
+      else if (t.text === ',') { if (calls.length) calls.at(-1).argument++; }
+      else if (calls.at(-1)?.error) {
+        if (calls.at(-1).argument === 0 && (t.kind === 'number' || ['-', '+'].includes(t.text))) t.syntax = 'number';
+        if (calls.at(-1).argument === 1 && t.kind === 'literal') t.syntax = 'error-message';
+      }
+    }
+    return tokens.flatMap(t => {
+      if (t.kind !== 'variable' || !t.text.startsWith(':')) return [t];
+      const prefix = {kind:'symbol',start:t.start,end:t.start+1,text:':',syntax:''};
+      const variable = {...t,start:t.start+1,text:t.text.slice(1)};
+      if (variable.text.toUpperCase() === 'OLD') variable.syntax = '';
+      return [prefix, variable];
+    });
   }
   function completion(text, caret) {
     const before = text.slice(0,caret), parsed = scan(before);
@@ -138,10 +166,11 @@
     const before=text.slice(0,start), current=before.slice(before.lastIndexOf('\n')+1);
     const base=current.match(/^[\t ]*/)[0];
     const state=scan(before);
-    if(state.open)return {insert:'\n'+base,caret:start+1+base.length};
+    if(state.open && !(state.open === 'comment' && state.tokens.at(-1)?.text.startsWith('--')))return {insert:'\n'+base,caret:start+1+base.length};
     const lineStart=before.lastIndexOf('\n')+1;
     const code=state.tokens.filter(t=>t.start>=lineStart).filter(t=>t.kind!=='comment' && t.kind!=='literal').map(t=>t.text).join(' ');
-    const extra=/(?:\bBEGIN|\bTHEN|\bELSE|\bLOOP|\bDECLARE|\()\s*$/i.test(code)?'  ':'';
+    const ifContinuation = /^\s*(?:IF|ELSIF)\b/i.test(code) && !/\bTHEN\b|;/i.test(code);
+    const extra=ifContinuation || /(?:\bBEGIN|\bTHEN|\bELSE|\bLOOP|\bDECLARE|\()\s*$/i.test(code)?'  ':'';
     const closing=/^\s*(?:END\b|\))/i.test(text.slice(end));
     const insert='\n'+base+extra+(extra && closing?'\n'+base:'');
     return {insert, caret:start+1+base.length+extra.length};
@@ -158,6 +187,10 @@
       if(t.text===')') { if(!stack.length) return [{offset:t.start,message:'Unexpected closing parenthesis.'}]; stack.pop(); }
     }
     if(text.trimEnd().endsWith(';') && !open && stack.length) return [{offset:stack.at(-1).start,message:'Opening parenthesis has no matching closing parenthesis.'}];
+    const header = tokens.filter(t => t.kind !== 'comment');
+    const triggerTypo = header[0]?.text.toUpperCase() === 'CREATE'
+      ? header.find((t, i) => i < 5 && t.kind === 'word' && ['TIGGER', 'TRIGER', 'TRIGGR'].includes(t.text.toUpperCase())) : null;
+    if (triggerTypo) return [{offset:triggerTypo.start,message:'Possible keyword typo: use TRIGGER.'}];
     const first=tokens.find(t=>t.kind==='word');
     const typo={SELEC:'SELECT',SELET:'SELECT',UPDTE:'UPDATE',INSRT:'INSERT',CREAT:'CREATE'}[first?.text.toUpperCase()];
     if(typo) return [{offset:first.start,message:`Possible keyword typo: ${typo}.`}];

@@ -12,3 +12,34 @@ venv/
 .env
 
 /private_uploads/
+
+# Private configuration (keep sanitized example files available)
+.env.*
+!.env.example
+!.env*.example
+
+# Runtime logs, credentials, local databases and user data
+*.log
+logs/
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.db
+/media/
+/sql-files/
+/private_uploads/
+/runtime/
+wallet*/
+Wallet*/
+
+# Local snapshots, temporary test data and private backups
+/local-history/
+/restore-points/
+/.tmp-ui-test/
+/.tmp.drivedownload/
+/.tmp.driveupload/
+.server-monitor-stop-*
+*.backup
+*.bak

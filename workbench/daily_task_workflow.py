@@ -149,6 +149,9 @@ def submission_window_error(task, now=None):
 def assessment_time_limit_error(item, kind, user, now=None):
     """Return an error when the student's per-attempt assessment timer has expired."""
     now = now or timezone.now()
+    from .assessment_guard import write_error
+    protection_error = write_error(item,kind,user)
+    if protection_error: return protection_error
     duration = getattr(item, "duration_minutes", None)
     if not duration:
         return ""

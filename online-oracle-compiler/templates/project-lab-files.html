@@ -4,6 +4,7 @@
 {% block page_intro %}{% if portal_role == 'TEACHER' %}Share project and lab resources with your classes.{% else %}Open learning resources and instructions shared by your teachers.{% endif %}{% endblock %}
 {% block dashboard_content %}
 <section class="content-card project-library-card">
+<div class="project-check-heading-actions"><a class="ui-secondary-action" href="/portal/native-assignments/">C/C++ assignments</a><a class="ui-secondary-action" href="/portal/compiler/C/file-check/">C project/lab checker</a><a class="ui-secondary-action" href="/portal/compiler/CPP/file-check/">C++ project/lab checker</a></div>
   <div class="section-heading"><div><p class="section-kicker">CLASS RESOURCES</p><h2>{% if portal_role == 'TEACHER' %}Sample and shared files{% else %}Sample files and resources from your teachers{% endif %}</h2><p class="project-library-intro">{% if portal_role == 'TEACHER' %}Upload a sample SQL file, instructions, or a supporting document and choose which classes can see it.{% else %}Open a SQL or text file in your browser, download a resource, or ask a question in its discussion.{% endif %}</p></div><a class="ui-secondary-action project-checker-link" href="{% if portal_role == 'TEACHER' %}/portal/teacher/project-runs/{% else %}/portal/student/project-check/{% endif %}">Open file checker</a></div>
   {% if notice %}<p class="project-library-notice" role="status">{{ notice }}</p>{% endif %}
 

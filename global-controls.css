@@ -81,3 +81,9 @@ html body .compiler-warning-line {
   background-color: var(--compiler-warning-surface) !important;
 }
 .compiler-warning-detail { white-space: pre-wrap; }
+
+/* Error procedure arguments share readable colors across SQL surfaces. */
+:root { --sql-error-message: #c62828; --sql-error-number: #b35c00; }
+:root[data-theme="dark"] { --sql-error-message: #ff6b6b; --sql-error-number: #ff9900; }
+html body :is(.sql-error-message, .history-syntax-error-message, .cli-sql-error-message, .sql-highlight-error-message) { color: var(--sql-error-message) !important; }
+html body :is(.cli-sql-number, .sql-highlight-number) { color: var(--oracle-syntax-number, var(--sql-error-number)) !important; }

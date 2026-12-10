@@ -9,13 +9,13 @@
   <link rel="stylesheet" href="/output.css?v=20261017" />
   <link rel="stylesheet" href="/portal/assets/palette.css" />
   <link rel="stylesheet" href="/portal/assets/portal-3d.css?v=20261018" />
-  <link rel="stylesheet" href="/global-controls.css?v=20261119-yellow-warnings" />
+  <link rel="stylesheet" href="/global-controls.css?v=20261123-trigger-errors" />
   <link rel="stylesheet" href="/portal/assets/compiler-icon-controls.css?v=20261018" />
   <link rel="stylesheet" href="/portal/assets/theme-controls.css?v=20261028-shared-dropdowns-dates" />
   <link rel="stylesheet" href="/portal/assets/light-typography.css?v=20261105-8" />
   <script src="/portal/assets/palette.js" defer></script>
   <script src="/portal/assets/theme-controls.js?v=20261028-shared-dropdowns-dates" defer></script>
-  <script src="/global-controls.js?v=20261119-yellow-warnings" defer></script>
+  <script src="/global-controls.js?v=20261210-idle-editors" defer></script>
   <link rel="stylesheet" href="/portal/assets/compiler-introduction.css?v=20261114">
   <script src="/portal/assets/compiler-introduction.js?v=20261114" defer></script>
 </head>
@@ -70,7 +70,7 @@
 <div class="settings-matrix-label" role="rowheader">Clean code</div><div class="settings-matrix-cell"><input id="settingsCleanPaste" type="checkbox" aria-label="SQLCL: clean code when pasting"></div><div class="settings-matrix-cell"><input id="settingsCleanCode" type="checkbox" aria-label="SQL Compiler: clean code when pasting"></div>
 <div class="settings-matrix-label" role="rowheader">Auto commit</div><div class="settings-matrix-cell"><input id="settingsCliAutoCommit" type="checkbox" aria-label="SQLCL auto commit" checked></div><div class="settings-matrix-cell"><input id="settingsEditorAutoCommit" type="checkbox" aria-label="SQL Compiler auto commit" checked></div>
 <div class="settings-matrix-label" role="rowheader">Sync SQLCL output and data with SQL Compiler</div><div class="settings-matrix-cell settings-matrix-shared-cell"><input id="settingsSyncSqlPlusResults" data-shared-pref="syncSqlPlusResults" type="checkbox" aria-label="Sync SQLCL output and data with SQL Compiler"><label for="settingsSyncSqlPlusResults">Show SQLCL output in Output and query data in Data</label></div>
-</div></section><section id="cliView" class="cli-view" hidden><div id="cliOutput" class="cli-output" role="log" aria-live="polite"><div class="cli-prompt"><span>SQL&gt;</span><textarea id="cliInput" rows="1" aria-label="SQLCL command" placeholder="Press Enter to run SQLCL command / complete SQL statement · Tab to move focus"></textarea></div></div><div class="cli-bottom-hint"><span>Press <kbd>Enter</kbd> to run SQLCL command / complete SQL statement</span><span><kbd>Tab</kbd> to move focus</span></div></section><section class="results" aria-live="polite">
+</div></section><section id="cliView" class="cli-view" hidden><div id="cliOutput" class="cli-output" role="log" aria-live="polite"><div class="cli-prompt"><span>SQL&gt;</span><textarea id="cliInput" rows="1" aria-label="SQLCL command" placeholder="Press Enter to run SQLCL command / complete SQL statement · Tab to indent · Alt+Enter to move focus"></textarea></div></div><div class="cli-bottom-hint"><span>Press <kbd>Enter</kbd> to run SQLCL command / complete SQL statement</span><span><kbd>Tab</kbd> to indent · <kbd>Alt+Enter</kbd> to move focus</span></div></section><section class="results" aria-live="polite">
             <div class="results-heading"><div class="result-mode-tabs"><span class="results-title">Results</span><span class="result-tab active-tab">Data</span><span class="result-tab">Output</span><span class="result-tab">SQL History</span></div><div id="historyFilterSlot" class="history-filter-slot"></div><div class="result-actions"><button id="copyResultBtn" class="plain-button" type="button" title="Copy current results">⧉ Copy</button><button id="downloadResultBtn" class="plain-button" type="button" title="Download current results">⇩ Download</button><button id="historyShareBtn" class="plain-button" type="button" title="Share current result or selected SQL History statements">↗ Share</button><span id="resultMeta" class="result-meta">Ready to run</span></div></div>
             <div id="resultContent" class="result-content"><div class="empty-state"><span class="empty-icon">⌁</span><strong>Your results will appear here</strong><span>Run a query to execute it on Oracle.</span></div></div>
           </section>
@@ -112,7 +112,9 @@
       document.querySelector('.brand-copy-text small:last-child').textContent = 'Run SQL WorkSheet against your configured Oracle database.';
     }
   </script>
-  <script src="/app.js?v=20261023-password-toggle"></script>
+  <script src="/portal/assets/editor-assist.js?v=20261123-if-indentation"></script>
+  <script src="/portal/assets/workspace-core.js?v=20261123-vertical-tab-lines"></script>
+  <script src="/app.js?v=20261123-vertical-tab-lines"></script>
   <script src="/portal/assets/compiler-activity-client.js?v=20261023-activity-events"></script>
   <script>
     window.addEventListener('load', () => {
