@@ -1,3 +1,4 @@
+from workbench.smart_practice_reports import progress_report as smart_practice_report
 from workbench.smart_practice import home as smart_practice, action as smart_practice_action
 from workbench.python_compiler import compiler_page as python_compiler_page
 from workbench.question_import import preview_upload
@@ -39,6 +40,7 @@ from workbench.classwork import classwork_hub, classwork_attachment, classwork_s
 
 from workbench.assessment_guard import guard_action,paste_policy
 urlpatterns = [
+    path('portal/smart-practice/report/', smart_practice_report, name='smart_practice_report'),
     path('portal/smart-practice/', smart_practice, name='smart_practice'),
     path('portal/smart-practice/<int:question_id>/', smart_practice, name='smart_practice_question'),
     path('api/portal/smart-practice/<int:question_id>/', smart_practice_action, name='smart_practice_action'),

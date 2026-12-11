@@ -48,4 +48,4 @@ def check_code(language, source, tests, comparison):
     finally: _slot.release()
 
 def public_result(result, teacher=False):
-    return {**result,'tests':[dict(case) if teacher or not case.get('hidden') else {k:case[k] for k in ('name','hidden','status','passed')} for case in result.get('tests',[])]}
+    return {**result,'tests':[dict(case) if teacher or not case.get('hidden') else {k:case[k] for k in ('name','hidden','status','passed','weight','earned_weight') if k in case} for case in result.get('tests',[])]}

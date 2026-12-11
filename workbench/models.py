@@ -1,3 +1,4 @@
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.contrib.auth.models import AbstractUser
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
@@ -1438,6 +1439,7 @@ class SmartPracticeQuestion(models.Model):
     comparison = models.CharField(max_length=8, choices=[('tokens','Ignore whitespace'),('exact','Exact output / ordered SQL rows'),('rows','SQL rows (ignore order)')], default='tokens')
     position = models.PositiveIntegerField(default=1)
     published = models.BooleanField(default=False)
+    max_score = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('100.00'), db_default=Decimal('100.00'), validators=[MinValueValidator(Decimal('0.01')), MaxValueValidator(Decimal('10000'))])
     revision = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
@@ -1452,6 +1454,9 @@ class SmartPracticeProgress(models.Model):
     editable_code = models.TextField(blank=True)
     hints_used = models.PositiveSmallIntegerField(default=0)
     passed = models.BooleanField(default=False)
+    best_score = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    best_percentage = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    best_attempt = models.ForeignKey('SmartPracticeAttempt', null=True, blank=True, on_delete=models.SET_NULL, related_name='best_for_progress')
     updated_at = models.DateTimeField(auto_now=True)
     class Meta:
         constraints = [models.UniqueConstraint(fields=['question','user','revision'], name='smart_practice_progress_unique')]
@@ -1463,6 +1468,9 @@ class SmartPracticeAttempt(models.Model):
     editable_code = models.TextField()
     assembled_code = models.TextField()
     status = models.CharField(max_length=12, default='running')
+    score = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    max_score = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    percentage = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     result = models.JSONField(default=dict)
     created_at = models.DateTimeField(default=timezone.now)
     finished_at = models.DateTimeField(null=True, blank=True)
