@@ -1419,3 +1419,53 @@ class AssessmentGuardState(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['student','kind','activity_id','attempt_key'], name='assessment_guard_attempt')]
         indexes = [models.Index(fields=['submitted_at','deadline'], name='assessment_guard_expiry')]
+
+
+class SmartPracticeQuestion(models.Model):
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='smart_practice_questions')
+    class_section = models.ForeignKey(ClassSection, on_delete=models.PROTECT, related_name='smart_practice_questions')
+    title = models.CharField(max_length=180)
+    language = models.CharField(max_length=8, choices=[('C','C'),('CPP','C++'),('PYTHON','Python'),('SQL','SQL'),('PLSQL','PL/SQL')])
+    topic = models.CharField(max_length=100)
+    previous_concepts = models.TextField(blank=True)
+    instructions = models.TextField()
+    setup_sql = models.TextField(blank=True, default='', db_default='')
+    prefix_code = models.TextField(blank=True)
+    starter_code = models.TextField(blank=True)
+    suffix_code = models.TextField(blank=True)
+    hints = models.JSONField(default=list, blank=True)
+    tests = models.JSONField(default=list)
+    comparison = models.CharField(max_length=8, choices=[('tokens','Ignore whitespace'),('exact','Exact output / ordered SQL rows'),('rows','SQL rows (ignore order)')], default='tokens')
+    position = models.PositiveIntegerField(default=1)
+    published = models.BooleanField(default=False)
+    revision = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+    class Meta:
+        ordering = ['language','position','pk']
+    def __str__(self): return self.title
+
+class SmartPracticeProgress(models.Model):
+    question = models.ForeignKey(SmartPracticeQuestion, on_delete=models.CASCADE, related_name='progress')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='smart_practice_progress')
+    revision = models.PositiveIntegerField()
+    editable_code = models.TextField(blank=True)
+    hints_used = models.PositiveSmallIntegerField(default=0)
+    passed = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['question','user','revision'], name='smart_practice_progress_unique')]
+
+class SmartPracticeAttempt(models.Model):
+    question = models.ForeignKey(SmartPracticeQuestion, on_delete=models.PROTECT, related_name='attempts')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='smart_practice_attempts')
+    revision = models.PositiveIntegerField()
+    editable_code = models.TextField()
+    assembled_code = models.TextField()
+    status = models.CharField(max_length=12, default='running')
+    result = models.JSONField(default=dict)
+    created_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    class Meta:
+        ordering = ['-pk']
+        indexes = [models.Index(fields=['user','created_at'], name='smart_practice_attempt_user')]

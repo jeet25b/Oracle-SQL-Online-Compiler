@@ -1,0 +1,67 @@
+{
+  "C": {
+    "title": "Sum from 1 to n",
+    "topic": "Loops",
+    "instructions": "Read n (0\u2013100). Add every integer from 1 through n. Input and output are already provided. Write only the loop and calculation.",
+    "previous_concepts": "Variables, integer input and printing are already provided.",
+    "setup_sql": "",
+    "comparison": "tokens",
+    "tests_json": "[\n  {\n    \"name\": \"Sum to five\",\n    \"input\": \"5\",\n    \"expected\": \"15\",\n    \"hidden\": false\n  },\n  {\n    \"name\": \"Zero\",\n    \"input\": \"0\",\n    \"expected\": \"0\",\n    \"hidden\": true\n  },\n  {\n    \"name\": \"Boundary\",\n    \"input\": \"100\",\n    \"expected\": \"5050\",\n    \"hidden\": true\n  }\n]",
+    "hints_text": "Repeat once for each number from 1 through n.\nAdd the current number to the running total.\nUse a loop that includes n.",
+    "prefix_code": "#include <stdio.h>\nint main(void) {\n    int n, sum = 0;\n    scanf(\"%d\", &n);",
+    "starter_code": "    // Write a loop to add 1 through n.",
+    "suffix_code": "    printf(\"%d\\n\", sum);\n    return 0;\n}"
+  },
+  "CPP": {
+    "title": "Sum from 1 to n",
+    "topic": "Loops",
+    "instructions": "Read n (0\u2013100). Add every integer from 1 through n. Input and output are already provided. Write only the loop and calculation.",
+    "previous_concepts": "Variables, integer input and printing are already provided.",
+    "setup_sql": "",
+    "comparison": "tokens",
+    "tests_json": "[\n  {\n    \"name\": \"Sum to five\",\n    \"input\": \"5\",\n    \"expected\": \"15\",\n    \"hidden\": false\n  },\n  {\n    \"name\": \"Zero\",\n    \"input\": \"0\",\n    \"expected\": \"0\",\n    \"hidden\": true\n  },\n  {\n    \"name\": \"Boundary\",\n    \"input\": \"100\",\n    \"expected\": \"5050\",\n    \"hidden\": true\n  }\n]",
+    "hints_text": "Repeat once for each number from 1 through n.\nAdd the current number to the running total.\nUse a loop that includes n.",
+    "prefix_code": "#include <iostream>\nint main() {\n    int n, sum = 0;\n    std::cin >> n;",
+    "starter_code": "    // Write a loop to add 1 through n.",
+    "suffix_code": "    std::cout << sum << \"\\n\";\n    return 0;\n}"
+  },
+  "PYTHON": {
+    "title": "Sum from 1 to n",
+    "topic": "Loops",
+    "instructions": "Read n (0\u2013100). Add every integer from 1 through n. Input and output are already provided. Write only the loop and calculation.",
+    "previous_concepts": "Variables, integer input and printing are already provided.",
+    "setup_sql": "",
+    "comparison": "tokens",
+    "tests_json": "[\n  {\n    \"name\": \"Sum to five\",\n    \"input\": \"5\",\n    \"expected\": \"15\",\n    \"hidden\": false\n  },\n  {\n    \"name\": \"Zero\",\n    \"input\": \"0\",\n    \"expected\": \"0\",\n    \"hidden\": true\n  },\n  {\n    \"name\": \"Boundary\",\n    \"input\": \"100\",\n    \"expected\": \"5050\",\n    \"hidden\": true\n  }\n]",
+    "hints_text": "Repeat once for each number from 1 through n.\nAdd the current number to the running total.\nUse a loop that includes n.",
+    "prefix_code": "n = int(input())\ntotal = 0",
+    "starter_code": "# Write a loop to add 1 through n.",
+    "suffix_code": "print(total)"
+  },
+  "SQL": {
+    "title": "Filter students by marks",
+    "topic": "WHERE",
+    "instructions": "Tables and sample rows are already prepared. Write only the WHERE condition to select students with marks at least :minimum. SELECT and ORDER BY are provided.",
+    "previous_concepts": "SELECT columns, FROM and ORDER BY are provided. Tables and INSERT statements are run automatically.",
+    "setup_sql": "CREATE TABLE practice_students (id NUMBER PRIMARY KEY, name VARCHAR2(40), marks NUMBER);\nINSERT INTO practice_students VALUES (1, 'Asha', 85);\nINSERT INTO practice_students VALUES (2, 'Ravi', 67);\nINSERT INTO practice_students VALUES (3, 'Zoya', 92);",
+    "prefix_code": "SELECT name, marks\nFROM practice_students",
+    "starter_code": "-- Write WHERE marks >= :minimum here",
+    "suffix_code": "ORDER BY name",
+    "comparison": "rows",
+    "hints_text": "Use the WHERE clause.\nCompare marks with the input bind :minimum.\nUse >= so the boundary is included.",
+    "tests_json": "[\n  {\n    \"name\": \"At least 80\",\n    \"input\": \"{\\\"minimum\\\":80}\",\n    \"expected\": \"[[\\\"Asha\\\",85],[\\\"Zoya\\\",92]]\",\n    \"hidden\": false\n  },\n  {\n    \"name\": \"At least 90\",\n    \"input\": \"{\\\"minimum\\\":90}\",\n    \"expected\": \"[[\\\"Zoya\\\",92]]\",\n    \"hidden\": true\n  },\n  {\n    \"name\": \"No matches\",\n    \"input\": \"{\\\"minimum\\\":100}\",\n    \"expected\": \"[]\",\n    \"hidden\": true\n  }\n]"
+  },
+  "PLSQL": {
+    "title": "Sum table values with a cursor loop",
+    "topic": "Cursor loops",
+    "instructions": "The sample table is already populated. Write only a loop that adds n from practice_numbers where n <= v_limit into v_total. Declarations, input and output are provided.",
+    "previous_concepts": "Variable declarations, input bind :max_n, BEGIN/END and DBMS_OUTPUT are provided.",
+    "setup_sql": "CREATE TABLE practice_numbers (n NUMBER);\nINSERT INTO practice_numbers VALUES (1);\nINSERT INTO practice_numbers VALUES (2);\nINSERT INTO practice_numbers VALUES (3);\nINSERT INTO practice_numbers VALUES (4);\nINSERT INTO practice_numbers VALUES (5);\n",
+    "prefix_code": "DECLARE\n    v_limit NUMBER := :max_n;\n    v_total NUMBER := 0;\nBEGIN",
+    "starter_code": "    -- Write the cursor loop here.",
+    "suffix_code": "    DBMS_OUTPUT.PUT_LINE(v_total);\nEND;\n/",
+    "comparison": "tokens",
+    "hints_text": "Use a cursor FOR loop over a SELECT query.\nFilter the rows with n <= v_limit.\nAdd rec.n to v_total inside the loop.",
+    "tests_json": "[\n  {\n    \"name\": \"Up to three\",\n    \"input\": \"{\\\"max_n\\\":3}\",\n    \"expected\": \"6\",\n    \"hidden\": false\n  },\n  {\n    \"name\": \"All rows\",\n    \"input\": \"{\\\"max_n\\\":5}\",\n    \"expected\": \"15\",\n    \"hidden\": true\n  },\n  {\n    \"name\": \"No rows\",\n    \"input\": \"{\\\"max_n\\\":0}\",\n    \"expected\": \"0\",\n    \"hidden\": true\n  }\n]"
+  }
+}

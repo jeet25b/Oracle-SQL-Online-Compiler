@@ -1,6 +1,6 @@
 <nav class="side-nav" aria-label="Workspace sections" id="workspaceNavigation">
   <div class="sidebar-label">WORKSPACE</div>
-  <a class="side-link{% if not is_profile_page and not is_compiler_page and not is_attendance_page and not is_activity_page and not is_history_page and not is_remote_code_page and not is_daily_tasks_page and not is_class_management_page and not is_class_selection_page and not is_timetable_page and not is_tests_page and not is_announcements_page and not is_project_check_page and not is_project_lab_files_page and not is_classwork_page and not is_gradebook_page and not is_classwork_calendar_page %} active{% endif %}" href="{{ dashboard_home_path|default:'/portal/' }}" data-icon="home">Overview</a>
+  <a class="side-link{% if not is_smart_practice_page and not is_profile_page and not is_compiler_page and not is_attendance_page and not is_activity_page and not is_history_page and not is_remote_code_page and not is_daily_tasks_page and not is_class_management_page and not is_class_selection_page and not is_timetable_page and not is_tests_page and not is_announcements_page and not is_project_check_page and not is_project_lab_files_page and not is_classwork_page and not is_gradebook_page and not is_classwork_calendar_page %} active{% endif %}" href="{{ dashboard_home_path|default:'/portal/' }}" data-icon="home">Overview</a>
   <a class="side-link{% if is_compiler_page %} active{% endif %}" href="/online-compiler" data-icon="code">Online Compiler</a>
   {% if portal_role == "TEACHER" %}<a class="side-link{% if is_history_page %} active{% endif %}" href="/portal/teacher/history/" data-icon="history">History</a>{% endif %}
   {% if is_profile_page %}<a class="side-link active" href="/portal/profile/" aria-current="page" data-icon="user">Profile</a>{% endif %}
@@ -24,6 +24,7 @@
       <a class="side-link project-lab-file-sub-link{% if is_project_check_page %} active{% endif %}" href="{% if portal_role == 'TEACHER' %}/portal/teacher/project-runs/{% else %}/portal/student/project-check/{% endif %}" data-icon="file">File checker</a>
     </div>
   </details>
+  <a class="side-link{% if is_smart_practice_page %} active{% endif %}" href="/portal/smart-practice/" data-icon="code"{% if is_smart_practice_page %} aria-current="page"{% endif %}>Smart Practice</a>
   <a class="side-link{% if is_tests_page %} active{% endif %}" href="/portal/tests/" data-icon="test">Tests</a>
   {% endif %}
   {% if portal_role == "TEACHER" %}
