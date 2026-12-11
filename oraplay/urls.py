@@ -1,3 +1,4 @@
+from workbench.python_compiler import compiler_page as python_compiler_page
 from workbench.question_import import preview_upload
 from workbench.assessment_library import manage_mapping, delete_assessment
 from .optional_native import native_component
@@ -37,6 +38,7 @@ from workbench.classwork import classwork_hub, classwork_attachment, classwork_s
 
 from workbench.assessment_guard import guard_action,paste_policy
 urlpatterns = [
+    path('portal/compiler/PYTHON/', python_compiler_page, name='python_compiler'),
     path('api/portal/assessment-paste-policy/<str:kind>/<int:item_id>',paste_policy,name='assessment_paste_policy'),
     path('api/portal/assessment-guard/<str:kind>/<int:item_id>',guard_action,name='assessment_guard'),
     path("portal/compiler/console/", native_console_page, name="native_console_page"),

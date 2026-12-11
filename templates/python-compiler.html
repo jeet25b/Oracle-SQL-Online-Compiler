@@ -1,0 +1,88 @@
+{% extends "base-dashboard.html" %}
+{% block page_title %}Python IDE{% endblock %}
+{% block dashboard_content %}
+<link rel="stylesheet" href="/portal/assets/native-compiler.css?v=20261210-editor-controls"><link rel="stylesheet" href="/portal/assets/python-compiler.css?v=2">
+
+<section class="native-compiler native-ide python-workspace" data-role="{{ portal_role }}" data-language="PYTHON" data-user-id="{{ user.pk }}" data-live-console="true" aria-label="Python programming workspace">
+  {% csrf_token %}
+  <svg class="ide-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="ni-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-16-2 20"/></symbol>
+    <symbol id="ni-file" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h8"/></symbol>
+    <symbol id="ni-play" viewBox="0 0 24 24"><path d="m7 3 15 9L7 21z"/></symbol>
+    <symbol id="ni-debug" viewBox="0 0 24 24"><path d="M8 7h8v11a4 4 0 0 1-8 0zM9 7V4h6v3M3 11h5m8 0h5M3 17h5m8 0h5M5 5l3 3m8 0 3-3M12 11v11"/></symbol>
+    <symbol id="ni-terminal" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 8 4 4-4 4m7 0h5"/></symbol>
+    <symbol id="ni-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="ni-panel" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M8 3v18"/></symbol>
+    <symbol id="ni-expand" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></symbol>
+    <symbol id="ni-arrow" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18"/></symbol>
+    <symbol id="ni-step" viewBox="0 0 24 24"><path d="M3 12a8 8 0 0 1 16 0m-4-4 4 4 4-4M12 15v7m-4-4 4 4 4-4"/></symbol>
+    <symbol id="ni-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></symbol>
+  </defs></svg>
+  <header class="ide-titlebar">
+    <a class="ide-brand" href="/online-compiler" aria-label="Back to all compilers"><svg><use href="#ni-code"/></svg><span>Code workspace</span></a>
+    <button type="button" class="ide-command-search" id="nativeCommandOpen"><svg><use href="#ni-search"/></svg><span>Search commands…</span><kbd>Ctrl ⇧ P</kbd></button>
+    <div class="ide-title-actions"><button type="button" class="ide-button" id="pythonNotebookOpen">Notebook</button><button type="button" class="ide-button" data-theme-toggle>Theme</button><a class="ide-button" href="/online-compiler">Exit workspace</a></div>
+  </header>
+  <div class="ide-menubar">
+    <nav class="ide-menus" aria-label="Workspace menus">
+      <details class="ide-menu"><summary>File</summary><div class="ide-menu-popover"><button id="nativeResetStarter" type="button">Reset to starter code…</button><button id="nativeHistoryOpen" type="button">Run history…</button><button id="nativeNewFile" type="button">New project file…</button><button id="nativeAddFiles" type="button">Add project files…</button><button id="nativeImport" type="button">Open file…<kbd>Ctrl O</kbd></button><button id="nativeSave" type="button">Save<kbd>Ctrl S</kbd></button><button id="nativeDownload" type="button">Save as…<kbd>Ctrl Shift S</kbd></button></div></details>
+      <details class="ide-menu"><summary>Edit</summary><div class="ide-menu-popover"><button type="button" data-native-edit="cut">Cut<kbd>Ctrl X</kbd></button><button type="button" data-native-edit="copy">Copy<kbd>Ctrl C</kbd></button><button type="button" data-native-edit="paste">Paste<kbd>Ctrl V</kbd></button><hr><button type="button" id="nativeCleanNow">Clean code now</button><label class="ide-clean-option"><input type="checkbox" id="nativeCleanPaste" checked> Clean pasted code automatically</label><hr><button type="button" id="nativeCopyFormatted">Copy with syntax colors</button><hr><button type="button" data-editor-command="undo">Undo<kbd>Ctrl Z</kbd></button><button type="button" data-editor-command="redo">Redo<kbd>Ctrl Shift Z</kbd></button><button type="button" data-editor-command="editor.action.selectAll">Select all<kbd>Ctrl A</kbd></button><hr><button type="button" data-editor-command="actions.find">Find<kbd>Ctrl F</kbd></button><button type="button" data-editor-command="editor.action.startFindReplaceAction">Replace<kbd>Ctrl H</kbd></button><button type="button" data-editor-command="editor.action.commentLine">Toggle line comment<kbd>Ctrl /</kbd></button></div></details>
+      <details class="ide-menu"><summary>View</summary><div class="ide-menu-popover">
+        <div class="ide-menu-label">Workspace</div>
+        <button type="button" data-ide-view="explorer">Toggle sidebar<kbd>Ctrl B</kbd></button>
+        <button type="button" data-ide-view="focus">Focus editor<kbd>Esc to return</kbd></button>
+        <button type="button" id="nativeBrowserFullscreen">Browser fullscreen</button>
+        <hr>
+        <div class="ide-menu-label">Terminal</div><div class="ide-font-controls"><span>Terminal font <b data-native-font-label="terminal">14 px</b></span><button type="button" data-native-font="terminal:decrease">Decrease font size</button><button type="button" data-native-font="terminal:increase">Increase font size</button><button type="button" data-native-font="terminal:reset">Reset font size</button></div>
+        <div class="ide-terminal-control"><div class="ide-terminal-heading"><span>Terminal</span><kbd>Ctrl J</kbd></div><div class="ide-terminal-choices" role="group" aria-label="Terminal layout"><button type="button" data-terminal-layout="hidden" aria-pressed="false">Hide</button><button type="button" data-terminal-layout="bottom" aria-pressed="true">Bottom</button><button type="button" data-terminal-layout="right" aria-pressed="false">Right</button></div></div>
+        <hr>
+        <div class="ide-menu-label">Editor</div><div class="ide-font-controls"><span>Editor font <b data-native-font-label="editor">14 px</b></span><button type="button" data-native-font="editor:decrease">Decrease font size</button><button type="button" data-native-font="editor:increase">Increase font size</button><button type="button" data-native-font="editor:reset">Reset font size</button></div>
+        <button type="button" id="nativeViewDiagnostics">Show diagnostics</button>
+        <button type="button" data-editor-command="editor.action.toggleWordWrap">Toggle word wrap<kbd>Alt Z</kbd></button>
+      </div></details>
+      <details class="ide-menu"><summary>Build</summary><div class="ide-menu-popover"><button type="button" id="nativeMenuRun">Run Python<kbd>Ctrl Enter</kbd></button><button type="button" disabled>Step debugging unavailable in browser Python</button><hr><button type="button" id="nativeCheckCode">Check Python syntax</button><button type="button" data-open-build-settings>Run settings…</button></div></details>
+      <details class="ide-menu"><summary>Collaborate</summary><div class="ide-menu-popover"><button type="button" disabled>Python sharing is not available yet</button></div></details><details class="ide-menu"><summary>Help</summary><div class="ide-menu-popover"><button type="button" id="nativeKeyboardHelp">Keyboard shortcuts</button><button id="nativeCheck" type="button">Check runner</button></div></details>
+    </nav>
+    <span class="ide-workspace-title">main.py<span> — Python workspace</span></span>
+    <div class="ide-run-actions"><label class="ide-sr-only" for="nativeExecutionTarget">Execution location</label><select id="nativeExecutionTarget" aria-label="Execution location"><option value="browser" selected>Browser · this PC</option></select><button type="button" class="ide-button ide-build-profile" id="nativeBuildSettings" data-open-build-settings>Run settings</button><button class="ide-button ide-run" id="nativeRun" type="button"><svg><use href="#ni-play"/></svg><span data-run-label>Run Python</span></button><button class="ide-icon-button" id="nativeFocus" type="button" aria-label="Focus editor" data-ide-tip="Focus editor (Esc to return)"><svg><use href="#ni-expand"/></svg></button></div>
+  </div>
+  <input id="nativeProjectFiles" type="file" accept=".py" multiple hidden><input id="nativeFile" type="file" accept=".py,.txt" hidden>
+  <div class="ide-body">
+    <nav class="ide-activity" aria-label="Workspace views"><button type="button" data-activity="explorer" aria-label="Explorer" aria-pressed="true" data-ide-tip="Explorer (Ctrl B)"><svg><use href="#ni-file"/></svg></button><button type="button" data-activity="debug" aria-label="Run information" aria-pressed="false" data-ide-tip="Run information"><svg><use href="#ni-debug"/></svg></button><button type="button" data-activity="search" aria-label="Find in source" data-ide-tip="Find in source (Ctrl F)"><svg><use href="#ni-search"/></svg></button><div class="ide-activity-spacer"></div><button type="button" data-activity="terminal" aria-label="Hide Terminal" aria-pressed="true" data-ide-tip="Hide Terminal (Ctrl J)"><svg><use href="#ni-terminal"/></svg></button><a href="/online-compiler" aria-label="All compilers" data-ide-tip="Back to compilers"><svg><use href="#ni-arrow"/></svg></a></nav>
+    <aside class="ide-sidebar" aria-label="Workspace sidebar">
+      <div id="nativeExplorer" class="ide-sidebar-view"><div class="ide-sidebar-heading">Explorer<span class="native-muted">1 file</span></div><div class="ide-project-heading">⌄ &nbsp; WORKSPACE</div><button type="button" class="ide-file-entry" id="nativeExplorerFile" aria-current="page"><span class="ide-language-icon">Py</span>main.py</button><div id="nativeProjectFileList"></div><div class="ide-explorer-info"><strong data-native-standard>Python 3</strong><details class="ide-workspace-help"><summary>Workspace tips</summary><div><span>Python source files</span><span>Drafts saved on this device</span><span>Run &nbsp; Ctrl + Enter</span></div></details></div></div>
+      <div id="nativeDebugView" class="ide-sidebar-view" hidden><div class="ide-sidebar-heading">Python runner</div><div class="ide-explorer-info"><strong>Browser Python</strong><span>Standard library available</span><span>Type input in the terminal</span><span>Stop run or Ctrl+C to interrupt</span><span>Step debugging is unavailable</span></div></div>
+    </aside>
+    <main class="native-workspace ide-main" aria-label="Editor and terminal">
+      <section class="native-code-panel" aria-labelledby="nativeSourceLabel"><div class="ide-editor-tabs"><div class="ide-file-tab"><span class="ide-language-icon">Py</span><label id="nativeSourceLabel" for="nativeSource">main.py</label><span class="ide-file-dot" aria-hidden="true"></span></div><span id="nativeDraftStatus" class="native-muted">Draft saved on this device</span></div><div class="ide-breadcrumb">workspace <span>›</span> main.py <span>›</span> Python</div>
+      <div id="nativeEditor"><textarea id="nativeSource" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python source code" aria-describedby="nativeEditorHelp"></textarea></div><span class="ide-sr-only" id="nativeEditorHelp">Ctrl or Command Enter to run Python. Ctrl M toggles whether Tab moves keyboard focus.</span></section>
+      <div class="ide-panel-resizer" id="nativePanelResize" role="separator" aria-label="Resize terminal" aria-orientation="horizontal" aria-valuemin="180" aria-valuemax="500" aria-valuenow="280" tabindex="0"></div>
+      <section class="ide-bottom-panel ide-unified-console" aria-label="Terminal: input, output and diagnostics">
+        <div class="ide-panel-toolbar"><h2 class="ide-console-title">Terminal <span id="nativeProblemsCount" hidden aria-label="Diagnostics available">!</span></h2><div class="ide-panel-tools"><button class="ide-button" id="nativeLiveStop" type="button" disabled>Stop run</button><button class="ide-button" id="nativeLiveEOF" type="button" disabled>Send EOF</button><button class="ide-button" id="nativeConsoleInputFocus" type="button">Focus terminal</button><button class="ide-button" id="nativeConsoleDiagnosticsFocus" type="button">Diagnostics</button><button class="ide-button" id="nativeCopy" type="button">Copy terminal</button><button class="ide-icon-button" id="nativeClearOutput" type="button" aria-label="Clear terminal" data-ide-tip="Clear output and diagnostics">×</button><button class="ide-icon-button" id="nativePanelClose" type="button" aria-label="Hide terminal" data-ide-tip="Hide terminal (Ctrl J)">⌄</button></div></div>
+        <div class="ide-console-status"><p id="nativeRunStatus" role="status" aria-live="polite" aria-atomic="true">Ready</p><span id="nativeDiagnosticSummary"></span></div>
+        <div id="nativeConsoleStream" class="ide-console-stream" role="region" aria-label="Program output and diagnostics" tabindex="0">
+          <div id="nativeLiveTerminal" aria-label="Interactive program terminal"></div>
+          <div id="nativeOutputPanel"><pre id="nativeConsoleTranscript"><span class="ide-console-stream-label" data-output-label hidden>Output</span><span id="nativeStdout" aria-label="Standard output">Your program output will appear here.</span><span class="ide-console-stream-label ide-console-diagnostic-label" id="nativeDiagnosticLabel" hidden>Diagnostics / errors</span><span id="nativeStderr" aria-label="Compiler diagnostics and standard error" hidden></span></pre></div>
+          <div id="nativeProblemsPanel"><div id="nativeDiagnosticList" class="ide-diagnostic-list" aria-label="Clickable code diagnostics"></div><details id="nativeBuildDetails" class="ide-build-details" hidden><summary>Build details</summary><h3>Compiler messages</h3><pre id="nativeDiagnosticDetails">No compiler messages.</pre><h3>Build command and settings</h3><pre id="nativeBuildLog">Run or check code to see build details.</pre></details></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <footer class="ide-statusbar"><span class="ide-connection"><span class="native-dot" aria-hidden="true"></span><span id="nativeRunnerStatus" role="status">Browser Python ready</span></span><span id="nativeCursorPosition">Ln 1, Col 1</span><span id="nativeSourceSize">0 / 64 KB</span><span class="ide-status-extra">UTF-8</span><span class="ide-status-extra">Spaces: 4</span><strong data-native-standard>Python 3</strong></footer>
+  <dialog id="nativeCommandDialog" class="ide-command-dialog" aria-labelledby="nativeCommandTitle"><div class="ide-command-heading"><h2 id="nativeCommandTitle">Commands</h2><button type="button" class="ide-icon-button" id="nativeCommandClose" aria-label="Close commands">×</button></div><input id="nativeCommandQuery" type="search" placeholder="Type a command…" aria-label="Search commands"><div id="nativeCommandList" class="ide-command-list"></div><p>↑ ↓ to navigate · Enter to select · Esc to dismiss</p></dialog>
+  <dialog id="nativeShortcuts" class="ide-command-dialog" aria-labelledby="nativeShortcutsTitle"><div class="ide-command-heading"><h2 id="nativeShortcutsTitle">Keyboard shortcuts</h2><button type="button" class="ide-icon-button" id="nativeShortcutsClose" aria-label="Close keyboard shortcuts">×</button></div><dl><dt>Run Python</dt><dd>Ctrl / ⌘ + Enter</dd><dt>Stop program</dt><dd>Ctrl + C in terminal</dd><dt>Command palette</dt><dd>Ctrl / ⌘ + Shift + P</dd><dt>Toggle sidebar / console</dt><dd>Ctrl / ⌘ + B / J</dd><dt>Save / Open source</dt><dd>Ctrl / ⌘ + S / O</dd><dt>Save as (download)</dt><dd>Ctrl / ⌘ + Shift + S</dd></dl></dialog>
+  <dialog id="nativeBuildDialog" class="ide-command-dialog" aria-labelledby="nativeBuildTitle"><div class="ide-command-heading"><h2 id="nativeBuildTitle">Python run settings</h2><button class="ide-icon-button" id="nativeBuildClose" type="button" aria-label="Close run settings">×</button></div><label for="pythonTimeLimit">Run time limit</label><select id="pythonTimeLimit"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300" selected>5 minutes</option></select><p>Standard-library Python runs in a separate browser worker. Input is entered directly in the terminal.</p><button class="ide-button" id="nativeBuildDone" type="button">Done</button></dialog>
+  <dialog id="nativeHistoryDialog" class="ide-command-dialog" aria-labelledby="nativeHistoryTitle"><div class="ide-command-heading"><h2 id="nativeHistoryTitle">Python run history</h2><button class="ide-icon-button" id="pythonHistoryClose" type="button" aria-label="Close history">×</button></div><p>Recent results on this device. Program input and output are not retained.</p><div id="pythonHistoryList"></div></dialog>
+  {% include "python-notebook.html" %}
+  <div class="ide-tooltip" id="nativeTooltip" role="tooltip" hidden></div>
+</section>
+<link rel="stylesheet" href="/portal/vendor/xterm/xterm.css">
+<script src="/portal/vendor/xterm/xterm.js" defer></script>
+<script src="/portal/vendor/xterm/addon-fit.js" defer></script>
+<script src="/portal/assets/native-terminal-ui.js?v=20261210-cursor" defer></script>
+<script src="/portal/vendor/monaco/vs/loader.js" defer></script>
+<script src="/portal/assets/python-compiler.js?v=3" defer></script>
+<script src="/portal/assets/python-workspace.js?v=4" defer></script>
+<script src="/portal/assets/native-editor-controls.js?v=20261210-editor-controls" defer></script>
+<link rel="stylesheet" href="/portal/assets/python-notebook.css?v=1"><script src="/portal/assets/python-notebook.js?v=1" defer></script>
+{% endblock %}

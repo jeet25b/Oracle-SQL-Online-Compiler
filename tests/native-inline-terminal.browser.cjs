@@ -37,9 +37,12 @@ const programs={C:'#include <stdio.h>\nint main(void){int a,b;printf("First: ");
   assert.equal(await page.locator('#nativeInput').isVisible(),false,'No separate stdin box in normal runs');
   await page.evaluate(source=>document.querySelector('.native-compiler').nativeCompiler.editor.setValue(source),programs[language]);
   await page.locator('#nativeRun').click();await page.waitForFunction(()=>document.querySelector('#nativeRunStatus').textContent.includes('Waiting for input')||!document.querySelector('.native-compiler').nativeCompiler.busy,{},{timeout:60000});assert.match(await page.locator('#nativeRunStatus').innerText(),/Waiting for input/);
+  await page.waitForFunction(()=>{const t=document.querySelector('.native-compiler').nativeTerminal.instance;return t.options.cursorBlink&&!t._core.coreService.isCursorHidden&&t.buffer.active.cursorX===7;});
+  assert.match(await page.evaluate(()=>{const b=document.querySelector('.native-compiler').nativeTerminal.instance.buffer.active;return b.getLine(b.baseY+b.cursorY).translateToString(true);}),/^First: $/);
   await page.keyboard.type('12');await page.keyboard.press('Enter');await page.waitForFunction(()=>document.querySelector('.native-compiler').nativeTerminal.text().includes('Second:'),{},{timeout:10000});
   await page.keyboard.type('30');await page.keyboard.press('Enter');await page.waitForFunction(()=>document.querySelector('#nativeRunStatus').textContent==='Completed',{},{timeout:20000});
   await page.waitForFunction(()=>document.querySelector('.native-compiler').nativeTerminal.text().includes('Total=42'));
+  await page.waitForFunction(()=>{const t=document.querySelector('.native-compiler').nativeTerminal.instance;return !t.options.cursorBlink&&t._core.coreService.isCursorHidden;});
   const text=await page.evaluate(()=>document.querySelector('.native-compiler').nativeTerminal.text());assert.match(text,/First: 12\s+Second: 30\s+Total=42/);
   for(const mode of ['light','dark']){
    await page.evaluate(mode=>{document.documentElement.dataset.theme=mode;document.dispatchEvent(new CustomEvent('ooc-theme-change'));},mode);

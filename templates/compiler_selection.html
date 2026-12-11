@@ -14,6 +14,9 @@
   {% empty %}
     <div class="compiler-selection-empty"><strong>No compilers are available yet</strong><p>Ask an administrator to add a compiler option.</p></div>
   {% endfor %}
+  <button class="compiler-selection-card" type="button" data-engine="PYTHON" data-compiler-name="Python" data-ready="true" data-href="/portal/compiler/PYTHON/">
+    <span class="compiler-selection-icon" aria-hidden="true">Py</span><span class="compiler-selection-copy"><strong>Python</strong><small>Python programming with interactive terminal input</small></span><span class="compiler-selection-arrow" aria-hidden="true">→</span><span class="compiler-selection-status">BROWSER · RUNS ON THIS PC</span>
+  </button>
 </section>
 <p class="compiler-selection-message" id="compilerSelectionStatus" role="status" aria-live="polite" hidden></p>
 {% endblock %}
