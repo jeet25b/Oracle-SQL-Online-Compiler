@@ -28,6 +28,7 @@ from workbench.class_management import class_management, class_student_search, c
 from workbench.timetable import timetable
 
 from workbench import setup_guide
+from workbench.c_practice import c_practice_exercise, c_practice_index, submit_c_practice
 from workbench.project_runner import project_start, project_resume, project_run_detail, project_runner_page, project_runner_configure, project_reports, project_runner_capacity
 from workbench.assessment_sandbox import assessment_page, assessment_action
 _native_assignments = native_component('native_assignments', ('assignments', 'verify'))
@@ -58,6 +59,9 @@ urlpatterns = [
     path("api/portal/questions/parse", preview_upload, name="question_import_preview"),
     path("portal/assessment-library/<int:assessment_id>/map/", manage_mapping, name="assessment_mapping"),
     path("portal/compiler/<str:language>/", native_compiler.compiler_page, name="native_compiler"),
+    path("portal/c-practice/", c_practice_index, name="c_practice_index"),
+    path("portal/c-practice/<slug:slug>/", c_practice_exercise, name="c_practice_exercise"),
+    path("api/portal/c-practice/submit", submit_c_practice, name="submit_c_practice"),
     path("api/compiler/native/status", native_compiler.compiler_status, name="native_compiler_status"),
     path("api/compiler/native/<str:language>/history", native_history.history, name="native_history"),
     path("api/compiler/native/<str:language>/sharing", native_sharing.sharing, name="native_sharing"),

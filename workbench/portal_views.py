@@ -154,6 +154,7 @@ PORTAL_ASSETS = {"workbench-pro.js", "workbench-pro.css", "native-workspace.js",
 PORTAL_ASSETS.add('native-terminal-ui.js')
 PORTAL_ASSETS.add('native-editor-controls.js')
 PORTAL_ASSETS.update({'assessment-guard.js','assessment-guard.css','python-compiler.js','python-worker.js','python-compiler.css','python-workspace.js','python-notebook.js','python-notebook-worker.js','python-notebook.css','smart-practice.js','smart-practice.css'})
+PORTAL_ASSETS.update({'c-practice.js', 'c-practice.css'})
 TEMPLATE_ENGINE = Engine(dirs=[str(PROJECT_DIR / "templates")], autoescape=True,
     libraries={"i18n": "django.templatetags.i18n"},
     builtins=["workbench.templatetags.portal_assets"])

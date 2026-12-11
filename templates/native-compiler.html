@@ -21,7 +21,7 @@
   <header class="ide-titlebar">
     <a class="ide-brand" href="/online-compiler" aria-label="Back to all compilers"><svg><use href="#ni-code"/></svg><span>Code workspace</span></a>
     <button type="button" class="ide-command-search" id="nativeCommandOpen"><svg><use href="#ni-search"/></svg><span>Search commands…</span><kbd>Ctrl ⇧ P</kbd></button>
-    <div class="ide-title-actions"><button type="button" class="ide-button" data-theme-toggle>Theme</button><a class="ide-button" href="/online-compiler">Exit workspace</a></div>
+    <div class="ide-title-actions">{% if language == 'C' %}<a class="ide-button" href="/portal/c-practice/">C loop practice</a>{% endif %}<button type="button" class="ide-button" data-theme-toggle>Theme</button><a class="ide-button" href="/online-compiler">Exit workspace</a></div>
   </header>
   <div class="ide-menubar">
     <nav class="ide-menus" aria-label="Workspace menus">

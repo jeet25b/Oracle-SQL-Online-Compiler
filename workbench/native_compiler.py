@@ -197,6 +197,22 @@ def has_access(request, language):
     return CompilerOption.objects.filter(engine=language, is_active=True).exists()
 
 
+def acquire_user_slot(user_id):
+    with _guard:
+        if user_id in _active_users:
+            return 'Your previous program is still running.'
+        if not _slots.acquire(blocking=False):
+            return 'All three compiler slots are busy. Try again shortly.'
+        _active_users.add(user_id)
+    return None
+
+
+def release_user_slot(user_id):
+    with _guard:
+        _active_users.discard(user_id)
+        _slots.release()
+
+
 @login_required(login_url='/portal/')
 @ensure_csrf_cookie
 @require_GET
@@ -271,12 +287,9 @@ def compile_run(request):
     state = runner_status()
     if not state['ready']:
         return JsonResponse({'error': state['message']}, status=503)
-    with _guard:
-        if request.user.pk in _active_users:
-            return JsonResponse({'error': 'Your previous program is still running.'}, status=429)
-        if not _slots.acquire(blocking=False):
-            return JsonResponse({'error': 'All three compiler slots are busy. Try again shortly.'}, status=429)
-        _active_users.add(request.user.pk)
+    slot_error = acquire_user_slot(request.user.pk)
+    if slot_error:
+        return JsonResponse({'error': slot_error}, status=429)
     audit_id = None
     try:
         audit_id = native_admission.admit(request.user.pk, language, mode)
@@ -296,6 +309,4 @@ def compile_run(request):
         native_admission.complete(audit_id, 'runner_error')
         return JsonResponse({'error': 'The compiler runner could not finish. Check the configured runner and try again.'}, status=503)
     finally:
-        with _guard:
-            _active_users.discard(request.user.pk)
-            _slots.release()
+        release_user_slot(request.user.pk)

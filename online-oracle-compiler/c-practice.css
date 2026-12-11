@@ -1,0 +1,202 @@
+.c-practice {
+  color: var(--text, var(--ink));
+  background: var(--surface, var(--paper));
+}
+.practice-list-heading h2,
+.practice-pane h2,
+.practice-recall h2 {
+  margin: 0;
+  color: var(--text, var(--ink));
+  font-size: 1.05rem;
+}
+.practice-list-heading p,
+.practice-card-description,
+.practice-muted,
+.practice-recall p,
+.practice-runner-status {
+  color: var(--muted);
+}
+.practice-exercise-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.practice-exercise-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border, var(--line));
+  border-radius: 12px;
+  color: var(--text, var(--ink));
+  background: var(--surface-2, var(--canvas));
+  text-decoration: none;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.practice-exercise-card:hover {
+  border-color: var(--accent-strong);
+  color: var(--text, var(--ink));
+  background: color-mix(in srgb, var(--accent-strong) 8%, var(--surface));
+}
+.practice-exercise-card:focus-visible,
+.practice-exercise-card:active {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+.practice-card-heading,
+.practice-exercise-toolbar,
+.practice-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.practice-card-heading {
+  justify-content: space-between;
+  color: var(--text, var(--ink));
+}
+.practice-card-meta,
+.practice-difficulty,
+.practice-exercise-type {
+  color: var(--muted);
+  font-size: .85rem;
+}
+.practice-difficulty,
+.practice-exercise-type,
+.practice-topic {
+  padding: 4px 9px;
+  border: 1px solid var(--border, var(--line));
+  border-radius: 999px;
+  color: var(--text, var(--ink));
+  background: var(--surface-2, var(--canvas));
+}
+.practice-card-action {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 5px;
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+.practice-exercise-toolbar {
+  margin-bottom: 12px;
+}
+.practice-runner-status {
+  margin: 10px 0 16px;
+  font-size: .9rem;
+}
+.practice-editor-grid {
+  display: grid;
+  gap: 14px;
+}
+.practice-pane {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border, var(--line));
+  border-radius: 10px;
+  background: var(--surface-2, var(--canvas));
+}
+.practice-pane h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 9px;
+  font-size: .92rem;
+}
+.practice-pane--locked {
+  border-left: 3px solid var(--accent-strong);
+}
+.practice-lock-icon {
+  color: var(--accent-strong);
+}
+.practice-monaco {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border, var(--line));
+  border-radius: 7px;
+  background: var(--surface, var(--paper));
+}
+.practice-monaco:focus-within {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+.practice-monaco--prefix {
+  height: 128px;
+}
+.practice-monaco--editable {
+  height: 300px;
+}
+.practice-monaco--suffix {
+  height: 88px;
+}
+.practice-actions {
+  margin-top: 14px;
+}
+.practice-feedback {
+  margin: 0;
+  color: var(--muted);
+}
+.practice-feedback[data-state="passed"] {
+  color: var(--status-success);
+}
+.practice-feedback[data-state="failed"] {
+  color: var(--status-error);
+}
+.practice-feedback[data-state="working"] {
+  color: var(--status-warning);
+}
+.practice-diagnostics,
+.practice-recall pre {
+  box-sizing: border-box;
+  max-height: 260px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border, var(--line));
+  border-radius: 8px;
+  color: var(--text, var(--ink));
+  background: var(--surface-2, var(--canvas));
+  font: 13px/1.5 "DM Mono", Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.practice-hints,
+.practice-recall {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border, var(--line));
+  border-radius: 9px;
+  color: var(--text, var(--ink));
+  background: var(--surface-2, var(--canvas));
+}
+.practice-hints summary {
+  color: var(--text, var(--ink));
+  font-weight: 700;
+  cursor: pointer;
+}
+.practice-hints summary:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 3px;
+}
+.practice-hints li {
+  margin-top: 7px;
+  color: var(--muted);
+}
+.practice-recall p {
+  margin: 6px 0 10px;
+}
+.practice-recall pre {
+  margin-bottom: 0;
+}
+.c-practice :is(button, a, summary):focus-visible {
+  outline-color: var(--accent-strong);
+}
+@media (max-width: 650px) {
+  .practice-exercise-card {
+    padding: 14px;
+  }
+  .practice-monaco--editable {
+    height: 260px;
+  }
+}

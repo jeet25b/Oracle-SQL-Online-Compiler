@@ -1,12 +1,16 @@
-node_modules/
 .env
+.env.*
+!.env.example
+!.env*.example
 npm-debug.log*
 server.key
 server.crt
+runtime/
+media/
+sql-files/
+static-collected/
 __pycache__/
 *.py[cod]
-*.sqlite3
-static-collected/
 .venv/
 venv/
 .env
@@ -21,6 +25,10 @@ venv/
 # Runtime logs, credentials, local databases and user data
 *.log
 logs/
+node_modules/
+*.log
+*.sqlite3
+*.db
 *.key
 *.pem
 *.p12
@@ -43,3 +51,16 @@ Wallet*/
 .server-monitor-stop-*
 *.backup
 *.bak
+*.backup
+wallet*/
+Wallet*/
+local-history/
+restore-points/
+
+reports/
+*.csv
+*.xlsx
+*.zip
+*.bak
+*.log
+logs/
