@@ -876,6 +876,41 @@ class CompilerOption(models.Model):
     def __str__(self):
         return self.name
 
+
+class CPracticeExercise(models.Model):
+    class Difficulty(models.TextChoices):
+        BEGINNER = "BEGINNER", "Beginner"
+        EASY = "EASY", "Easy"
+        INTERMEDIATE = "INTERMEDIATE", "Intermediate"
+
+    class ExerciseType(models.TextChoices):
+        CODE = "CODE", "Code"
+        BUG_HUNT = "BUG_HUNT", "Bug hunt"
+        PREDICT = "PREDICT", "Predict or complete"
+
+    slug = models.SlugField(max_length=80, unique=True)
+    title = models.CharField(max_length=120)
+    topic = models.CharField(max_length=80)
+    difficulty = models.CharField(max_length=16, choices=Difficulty.choices, default=Difficulty.BEGINNER)
+    exercise_type = models.CharField(max_length=16, choices=ExerciseType.choices, default=ExerciseType.CODE)
+    description = models.TextField()
+    recall_topic = models.CharField(max_length=80)
+    previous_topic_recall_code = models.TextField()
+    locked_prefix = models.TextField()
+    starter_code = models.TextField()
+    locked_suffix = models.TextField()
+    hints = models.JSONField(default=list, blank=True)
+    hidden_test_cases = models.JSONField(default=list, blank=True)
+    position = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("position", "pk")
+
+    def __str__(self):
+        return self.title
+
+
 class CompilerQueryHistory(models.Model):
     class Source(models.TextChoices):
         PLSQL = "PL/SQL", "PL/SQL"

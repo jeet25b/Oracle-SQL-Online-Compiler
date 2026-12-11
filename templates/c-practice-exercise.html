@@ -1,0 +1,48 @@
+{% extends "base-dashboard.html" %}
+{% block page_title %}{{ exercise.title }} · C practice{% endblock %}
+{% block page_heading %}{{ exercise.title }}{% endblock %}
+{% block page_intro %}{{ exercise.description }}{% endblock %}
+{% block dashboard_content %}
+<link rel="stylesheet" href="/portal/assets/c-practice.css?v=20261211-1">
+<section class="c-practice content-card" data-user-id="{{ user.pk }}">
+  {% csrf_token %}
+  <div class="practice-exercise-toolbar">
+    <a class="dashboard-help-button" href="/portal/c-practice/">All C exercises</a>
+    <span class="practice-topic">{{ exercise.topic }}</span>
+    <span class="practice-difficulty">{{ exercise.get_difficulty_display }}</span>
+    {% if exercise.exercise_type != "CODE" %}<span class="practice-exercise-type">{{ exercise.get_exercise_type_display }}</span>{% endif %}
+  </div>
+  <p class="practice-runner-status" id="practiceRunnerStatus" role="status">Checking C runner…</p>
+  <div class="practice-editor-grid">
+    <section class="practice-pane practice-pane--locked">
+      <h2><span class="practice-lock-icon" aria-hidden="true">🔒</span> Locked program prefix</h2>
+      <div class="practice-monaco practice-monaco--prefix" id="practicePrefixEditor" aria-label="Read-only program prefix"></div>
+    </section>
+    <section class="practice-pane practice-pane--editable">
+      <h2>Your editable code</h2>
+      <div class="practice-monaco practice-monaco--editable" id="practiceCodeEditor" aria-label="Editable C code"></div>
+    </section>
+    <section class="practice-pane practice-pane--locked">
+      <h2><span class="practice-lock-icon" aria-hidden="true">🔒</span> Locked program suffix</h2>
+      <div class="practice-monaco practice-monaco--suffix" id="practiceSuffixEditor" aria-label="Read-only program suffix"></div>
+    </section>
+  </div>
+  <div class="practice-actions">
+    <button class="dashboard-help-button" id="practiceSubmit" type="button" disabled>Check solution</button>
+    <p class="practice-feedback" id="practiceFeedback" role="status" aria-live="polite">Ready when you are.</p>
+  </div>
+  <pre class="practice-diagnostics" id="practiceDiagnostics" aria-label="Compiler diagnostics" hidden></pre>
+  <details class="practice-hints">
+    <summary>Show hints</summary>
+    <ol>{% for hint in exercise.hints %}<li>{{ hint }}</li>{% endfor %}</ol>
+  </details>
+  <aside class="practice-recall" aria-labelledby="practiceRecallHeading">
+    <h2 id="practiceRecallHeading">Recall: {{ exercise.recall_topic }}</h2>
+    <p>This short example connects to the current topic, {{ exercise.topic }}.</p>
+    <pre tabindex="0" aria-label="Previous topic recall code">{{ exercise.previous_topic_recall_code }}</pre>
+  </aside>
+</section>
+{{ exercise_config|json_script:"cPracticeConfig" }}
+<script src="/portal/vendor/monaco/vs/loader.js" defer></script>
+<script src="/portal/assets/c-practice.js?v=20261211-1" defer></script>
+{% endblock %}

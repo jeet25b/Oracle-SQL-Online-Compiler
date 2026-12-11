@@ -1,0 +1,25 @@
+{% extends "base-dashboard.html" %}
+{% block page_title %}C loop practice{% endblock %}
+{% block page_heading %}C loop practice{% endblock %}
+{% block page_intro %}Practice C one topic at a time. The scaffold stays locked while you work in the editable code area.{% endblock %}
+{% block dashboard_content %}
+<link rel="stylesheet" href="/portal/assets/c-practice.css?v=20261211-1">
+<main class="c-practice content-card">
+  <div class="practice-list-heading">
+    <h2>Loop exercises</h2>
+    <p>Each solution runs in the portal's isolated C sandbox and is checked against private test cases.</p>
+  </div>
+  <section class="practice-exercise-list" aria-label="C practice exercises">
+    {% for exercise in exercises %}
+      <a class="practice-exercise-card" href="/portal/c-practice/{{ exercise.slug }}/">
+        <span class="practice-card-heading"><strong>{{ exercise.title }}</strong><span class="practice-difficulty">{{ exercise.get_difficulty_display }}</span></span>
+        <span class="practice-card-meta">{{ exercise.topic }} · {{ exercise.get_exercise_type_display }}</span>
+        <span class="practice-card-description">{{ exercise.description }}</span>
+        <span class="practice-card-action">Open exercise <span aria-hidden="true">→</span></span>
+      </a>
+    {% empty %}
+      <p class="practice-muted">No C exercises are available yet.</p>
+    {% endfor %}
+  </section>
+</main>
+{% endblock %}

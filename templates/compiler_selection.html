@@ -14,6 +14,14 @@
   {% empty %}
     <div class="compiler-selection-empty"><strong>No compilers are available yet</strong><p>Ask an administrator to add a compiler option.</p></div>
   {% endfor %}
+  {% if has_c_practice %}
+    <a class="compiler-selection-card c-practice-entry" href="/portal/c-practice/" data-ready="true" data-href="/portal/c-practice/" data-compiler-name="C loop practice">
+      <span class="compiler-selection-icon" aria-hidden="true">&lt;/&gt;</span>
+      <span class="compiler-selection-copy"><strong>C loop practice</strong><small>Topic-wise C exercises with locked program scaffolds and immediate checks</small></span>
+      <span class="compiler-selection-arrow" aria-hidden="true">→</span>
+      <span class="compiler-selection-status">TOPIC PRACTICE</span>
+    </a>
+  {% endif %}
 </section>
 <p class="compiler-selection-message" id="compilerSelectionStatus" role="status" aria-live="polite" hidden></p>
 {% endblock %}
