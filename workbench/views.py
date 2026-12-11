@@ -508,6 +508,7 @@ def compiler_selection(request):
         compiler.description = compiler.description.replace("SQL*Plus", "SQLCL").replace("SQL*PLUS", "SQLCL").replace("PL/SQL", "SQL WorkSheet")
     return render(request, "compiler_selection.html", {
         "compiler_options": compiler_options,
+        "has_c_practice": any(compiler.engine == "C" for compiler in compiler_options),
         "user": request.user,
         "has_saved_oracle_credentials": request.user.has_oracle_credentials(),
         "portal_role": role,

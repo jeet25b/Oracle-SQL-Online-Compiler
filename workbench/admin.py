@@ -9,11 +9,19 @@ import uuid
 
 from .account_notifications import notify_account_event
 from .models import (
-    AuditEvent, ClassSection, CompilerLab, CompilerOption, DashboardNavigationItem,
+    AuditEvent, CPracticeExercise, ClassSection, CompilerLab, CompilerOption, DashboardNavigationItem,
     Enrollment, LabEnrollment, PortalSetting, PortalUser, RegistrationField,
     PortalUserChangeLog, StudentManagement, TimetableEntry,
 )
 from .user_change_log import user_change_actor
+
+
+@admin.register(CPracticeExercise)
+class CPracticeExerciseAdmin(admin.ModelAdmin):
+    list_display = ("title", "topic", "difficulty", "exercise_type", "position", "is_active")
+    list_filter = ("topic", "difficulty", "exercise_type", "is_active")
+    search_fields = ("title", "slug", "topic")
+    ordering = ("position", "pk")
 
 
 @admin.register(TimetableEntry)
